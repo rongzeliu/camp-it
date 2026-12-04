@@ -1,17 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-# from sqlalchemy.exc import IntegrityError
 from app import models, schemas
-from app.dependencies import get_db
+from app.dependencies import get_db, get_valid_camp
 from typing import List
 
-def get_valid_camp(camp_id: int, db: Session = Depends(get_db)) -> models.Camp:
-    camp = db.query(models.Camp).filter(models.Camp.id == camp_id, models.Camp.deleted_at.is_(None)).first()
-    if camp is None:
-        raise HTTPException(status_code=404, detail="Camp not found")
-    return camp
-    
-router = APIRouter(prefix= "/camps/{camp_id}/calendars", tags=["calendars"], dependencies=[Depends(get_valid_camp)])
+router = APIRouter(prefix="/camps/{camp_id}/calendars", tags=["calendars"], dependencies=[Depends(get_valid_camp)])
 
 @router.get("/", response_model=List[schemas.CalendarResponse])
 def list_calendars(camp_id: int, db: Session = Depends(get_db)):
