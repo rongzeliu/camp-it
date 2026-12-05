@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from app.routers import (
     camps,
     leaders,
@@ -24,4 +25,10 @@ camply.include_router(resources.router)
 def read_root():
     return {"status": "ok"}
 
-
+camply.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)

@@ -72,6 +72,21 @@ Format per entry: decision, why, alternatives considered, when to revisit.
 ### Explaining why db.refresh is needed
 - So when the db_leader is created, only the full_name variable is set by the user, and the id should be set automatically. When the commit happens, the id of the leader is None in python although Postgres assigns it a value, so refreshing sends a SELECT query to Postgres, which returns and assigns an id to the leader 
 
+### 2026-12-05: Full-stack architecture overview
+- **Backend & DB layer:**
+  - `models.py` (SQLAlchemy) maps the PostgreSQL tables to Python classes.
+  - **Alembic** compares `models.py` against Postgres and generates versioned migration scripts so schema changes can be applied safely in production without wiping data.
+  - **Pydantic** (`schemas.py`) validates incoming JSON request bodies and shapes outgoing JSON responses (decoupling the API from internal DB columns like `deleted_at`).
+- **Frontend layer:**
+  - **React** builds the UI components and manages interactive state.
+  - **TypeScript** adds static type checking across the whole frontend (components, state, and API shapes) before compiling down to plain JavaScript for the browser.
+  - **Vite** runs the local dev server (`localhost:5173`) and bundles the app into static JS/CSS for production.
+  - **Oxlint** is a fast Rust-based linter that scans frontend code for bugs and bad patterns without running it.
+- **Frontend ↔ Backend & CORS:**
+  - The frontend sends HTTP JSON requests (`fetch`) to the FastAPI backend (`localhost:8000`).
+  - **CORS** is a browser security check: FastAPI's `CORSMiddleware` attaches headers saying which origins (like `http://localhost:5173`) are trusted, and the browser enforces whether frontend JS is allowed to read the response.
+
+
 ---
 
 ## 1. Principles
