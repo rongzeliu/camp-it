@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listCamps } from "./api/client";
+import { CreateCampForm } from "./components/CreateCampForm";
 import type { Camp } from "./types";
 
 function App() {
@@ -20,6 +21,7 @@ function App() {
   return (
     <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
       <h1>Camply</h1>
+      <CreateCampForm onCreated={(newCamp) => setCamps([...camps, newCamp])} />
       <ul>
         {camps.map(camp => <li key={camp.id}>
           {camp.name} ({camp.join_code}) - {camp.start_date} to {camp.end_date}

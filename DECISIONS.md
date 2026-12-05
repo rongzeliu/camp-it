@@ -86,6 +86,20 @@ Format per entry: decision, why, alternatives considered, when to revisit.
   - The frontend sends HTTP JSON requests (`fetch`) to the FastAPI backend (`localhost:8000`).
   - **CORS** is a browser security check: FastAPI's `CORSMiddleware` attaches headers saying which origins (like `http://localhost:5173`) are trusted, and the browser enforces whether frontend JS is allowed to read the response.
 
+### 2026-12-05: Full product vision & architecture decisions
+- **Calendars = camp phases:** Separate calendars represent distinct phases (e.g., 1-week Training Week vs. 2-week Main Camp). All days within a phase live in the same calendar as time blocks.
+- **Role-based default views:**
+  - Class leaders default to their class's view (which station they're at per block).
+  - Station leaders default to their station's view (which classes arrive at what time).
+  - CSJs & Coords/Pastors default to the Overall view. Everyone can switch to the Overall view.
+- **Schedule views:** Both a Google Calendar-style vertical time grid AND a station rotation matrix (`Time Block × Class`). Multiple classes may share a station in the same block (no DB uniqueness on `(time_block_id, station_id)`; UI warns on overlap).
+- **Devices & styling:** Desktop/laptop for pre-camp planning, mobile-friendly for live camp on phones. Keep styling minimal/plain while building features; polish visual design at the end.
+- **Live camp operations:** Support a Coord-only "Shift all following blocks today by +/- X min" operation, and live schedule updates within a few seconds on leaders' phones.
+- **Points & Leaderboard:** Station & Coord leaders award points; leaders can view scores; includes a clean big-screen Leaderboard view for campers.
+- **Task page:** Strictly CSJ & Coord only—day-to-day action items and prep tasks for future days, with assignee, status, due date, and optional link to a day or time block.
+- **Google Drive integration (Camply → Drive):** One-way structured sync from Camply into an existing camp Google Drive folder. When a resource/link is added to a block (e.g., Day 1, Crafts), Camply ensures `Camp Folder / <Station> / Day <N>` exists and files the link/shortcut there.
+
+
 
 ---
 
