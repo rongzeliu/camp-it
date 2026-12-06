@@ -21,7 +21,7 @@ export function HomePage() {
 
   return (
     <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
-      <h1>Camply</h1>
+      <h1>camp-it</h1>
       <CreateCampForm onCreated={(newCamp) => setCamps([...camps, newCamp])} />
       <ul>
         {camps.map((camp) => (

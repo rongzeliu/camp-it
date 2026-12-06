@@ -1,4 +1,4 @@
-# Camply: design decisions
+# camp-it: design decisions
 
 A running log of design decisions. Each entry has a status:
 
@@ -97,7 +97,7 @@ Format per entry: decision, why, alternatives considered, when to revisit.
 - **Live camp operations:** Support a Coord-only "Shift all following blocks today by +/- X min" operation, and live schedule updates within a few seconds on leaders' phones.
 - **Points & Leaderboard:** Station & Coord leaders award points; leaders can view scores; includes a clean big-screen Leaderboard view for campers.
 - **Task page:** Strictly CSJ & Coord only—day-to-day action items and prep tasks for future days, with assignee, status, due date, and optional link to a day or time block.
-- **Google Drive integration (Camply → Drive):** One-way structured sync from Camply into an existing camp Google Drive folder. When a resource/link is added to a block (e.g., Day 1, Crafts), Camply ensures `Camp Folder / <Station> / Day <N>` exists and files the link/shortcut there.
+- **Google Drive integration (camp-it → Drive):** One-way structured sync from camp-it into an existing camp Google Drive folder. When a resource/link is added to a block (e.g., Day 1, Crafts), camp-it ensures `Camp Folder / <Station> / Day <N>` exists and files the link/shortcut there.
 
 
 

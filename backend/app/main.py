@@ -11,21 +11,21 @@ from app.routers import (
     resources,
 )
 
-camply = FastAPI()
-camply.include_router(camps.router)
-camply.include_router(leaders.router)
-camply.include_router(calendars.router)
-camply.include_router(time_blocks.router)
-camply.include_router(camp_classes.router)
-camply.include_router(stations.router)
-camply.include_router(teams.router)
-camply.include_router(resources.router)
+app = FastAPI(title="camp-it")
+app.include_router(camps.router)
+app.include_router(leaders.router)
+app.include_router(calendars.router)
+app.include_router(time_blocks.router)
+app.include_router(camp_classes.router)
+app.include_router(stations.router)
+app.include_router(teams.router)
+app.include_router(resources.router)
 
-@camply.get("/")
+@app.get("/")
 def read_root():
     return {"status": "ok"}
 
-camply.add_middleware(
+app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
     allow_credentials=True,

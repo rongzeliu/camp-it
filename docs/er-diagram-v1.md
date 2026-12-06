@@ -1,4 +1,4 @@
-# Camply: reference ER diagram
+# camp-it: reference ER diagram
 
 Renders on GitHub automatically. In VS Code, install the "Markdown Preview Mermaid Support" extension, or paste the block into https://mermaid.live to zoom and pan.
 
