@@ -52,11 +52,14 @@ def _verify_state(state: str, secret: str) -> str | None:
 def _get_oauth_config() -> tuple[str, str, str, str]:
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
-    render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
-    default_frontend = render_url or "http://localhost:5173"
+    vercel_host = (
+        os.getenv("VERCEL_PROJECT_PRODUCTION_URL") or os.getenv("VERCEL_URL") or ""
+    ).strip().rstrip("/")
+    vercel_url = f"https://{vercel_host}" if vercel_host else ""
+    default_frontend = vercel_url or "http://localhost:5173"
     default_redirect = (
-        f"{render_url}/auth/google/callback"
-        if render_url
+        f"{vercel_url}/api/auth/google/callback"
+        if vercel_url
         else "http://localhost:8000/auth/google/callback"
     )
     redirect_uri = (os.getenv("GOOGLE_REDIRECT_URI") or default_redirect).strip()
