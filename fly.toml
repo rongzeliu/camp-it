@@ -1,5 +1,5 @@
 app = "camp-it"
-primary_region = "yyz"
+primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile"
