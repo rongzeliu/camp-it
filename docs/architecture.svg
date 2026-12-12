@@ -34,7 +34,7 @@
   <!-- 2. Header -->
   <g id="header" class="font">
     <text x="40" y="46" class="title">camp-it — Production System Architecture</text>
-    <text x="40" y="68" class="subtitle">Live on Fly.io (https://camp-it.fly.dev) · React + TypeScript SPA, FastAPI, PostgreSQL 18, Google OAuth &amp; Drive Sync</text>
+    <text x="40" y="68" class="subtitle">Live on Render (https://camp-it.onrender.com) · React + TypeScript SPA, FastAPI, PostgreSQL, Google OAuth &amp; Drive Sync</text>
   </g>
 
   <!-- 3. Logical Grouping Containers -->
@@ -45,7 +45,7 @@
 
     <!-- Fly.io Single Container Group -->
     <rect x="282" y="102" width="548" height="558" rx="14" fill="rgba(255,255,255,0.55)" stroke="#CBD5E1" stroke-width="1.5" stroke-dasharray="6,4" />
-    <text x="298" y="124" class="group-label">FLY.IO SINGLE CONTAINER (IAD · FASTAPI + BUILT SPA)</text>
+    <text x="298" y="124" class="group-label">RENDER SINGLE DOCKER CONTAINER (FASTAPI + BUILT SPA)</text>
 
     <!-- Core API Subgroup -->
     <rect x="518" y="140" width="296" height="504" rx="12" fill="rgba(236,253,245,0.35)" stroke="#A7F3D0" stroke-width="1.25" stroke-dasharray="5,4" />
@@ -124,7 +124,7 @@
       <!-- Shield / Routing Icon -->
       <path d="M 389 262 L 402 267 L 402 277 C 402 284 396 289 389 292 C 382 289 376 284 376 277 L 376 267 Z" fill="none" stroke="#6D28D9" stroke-width="1.8" />
       <path d="M 384 276 L 388 280 L 395 272" fill="none" stroke="#6D28D9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
-      <text x="389" y="313" text-anchor="middle" class="node-title" fill="#6D28D9">Fly.io Proxy &amp; SPA</text>
+      <text x="389" y="313" text-anchor="middle" class="node-title" fill="#6D28D9">Render Proxy &amp; SPA</text>
       <text x="389" y="331" text-anchor="middle" class="node-sub">HTTPS · CORS · /health</text>
       <text x="389" y="348" text-anchor="middle" class="node-sub">HTML -&gt; index.html</text>
     </g>
@@ -181,7 +181,7 @@
       <ellipse cx="944" cy="231" rx="10" ry="4" fill="none" stroke="#C2410C" stroke-width="1.6" />
       <path d="M 934 231 V 243 A 10 4 0 0 0 954 243 V 231" fill="none" stroke="#C2410C" stroke-width="1.6" />
       <text x="964" y="238" class="node-title" fill="#C2410C">PostgreSQL 18</text>
-      <text x="934" y="262" class="node-sub">camp-it-db (Fly Private :5433)</text>
+      <text x="934" y="262" class="node-sub">camp-it-db (Render Managed PG)</text>
       <text x="934" y="280" class="node-sub">12 Tables · Alembic · bootstrap_db</text>
     </g>
 

@@ -90,6 +90,17 @@ class CampItApiTests(unittest.TestCase):
             self.assertEqual(status, 200)
             cal_id = cal["id"]
 
+            status, renamed_cal = request_json(
+                "PUT", f"/camps/{camp_id}/calendars/{cal_id}", {"name": "Main Camp"}
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(renamed_cal["name"], "Main Camp")
+
+            status, temp_cal = request_json("POST", f"/camps/{camp_id}/calendars/", {"name": "Temp"})
+            self.assertEqual(status, 200)
+            status, _ = request_json("DELETE", f"/camps/{camp_id}/calendars/{temp_cal['id']}")
+            self.assertEqual(status, 200)
+
             status, cls = request_json("POST", f"/camps/{camp_id}/classes/", {"name": "Bears"})
             self.assertEqual(status, 200)
             class_id = cls["id"]

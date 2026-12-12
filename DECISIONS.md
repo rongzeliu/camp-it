@@ -99,6 +99,11 @@
 - **Join by Camp Code, CSJ/Coord Tasks & Authorization:** Built `POST /camps/join` with case-insensitive matching and role-based default landing, `SessionBanner` across all routes, a new `task` table + Alembic migration (`TasksPage` with status/assignee/due date/time-block link), and server + UI role gating (`X-Actor-Leader-Id` checked by `require_csj_or_coord` and `require_coord`).
 - **Visual & mobile polish:** Replaced Vite starter styles with a responsive light/dark card-based design system in `index.css` for both desktop planning and mobile live camp use.
 
+### 2026-12-12: Production hardening, v2 features, live camp polish, and Render deployment
+- **Moved from Fly.io Trial to Render (`https://camp-it.onrender.com`):** Fly's cardless trial stopped Postgres every 5 minutes; switched to a Render Blueprint (`render.yaml`) with free managed Postgres and single-container Docker auto-deploy on `git push`, and deleted the old Fly trial apps.
+- **Tamper-proof auth & hardening:** Replaced plain dev header auth in production with HMAC-SHA256 signed `HttpOnly` cookies (`camp_it_auth`), auto-assigned Google creators as `coord` on newly created camps, and added `Responsible Leader` (`Claim`/assign) + `One-Off Leader Overrides` (`leader_override`).
+- **v2 & Live Camp Polish:** Added **Stacked Leaderboard Splits** (by station/activity), **Copy Camp Structure** (`POST /camps/{id}/clone`), sticky **CampNav** bar, **NOW / UP NEXT** live schedule banner, **Recently Deleted Trash Bin** with Restore, **Print Schedule** (`@media print`), and inline edit/rename for Camps, Calendars, Classes, and Stations.
+
 ---
 
 ## System Architecture

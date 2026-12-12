@@ -1,16 +1,25 @@
 import { useState, type SubmitEvent } from "react";
-import { createClass, deleteClass } from "../api/client";
+import { createClass, deleteClass, updateClass } from "../api/client";
 import type { CampClass } from "../types";
 
 interface Props {
   campId: number;
   classes: CampClass[];
   onCreated: (campClass: CampClass) => void;
+  onUpdated: (campClass: CampClass) => void;
   onDeleted: (classId: number) => void;
 }
 
-export function ClassesSection({ campId, classes, onCreated, onDeleted }: Props) {
+export function ClassesSection({
+  campId,
+  classes,
+  onCreated,
+  onUpdated,
+  onDeleted,
+}: Props) {
   const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editName, setEditName] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
@@ -25,11 +34,24 @@ export function ClassesSection({ campId, classes, onCreated, onDeleted }: Props)
     }
   }
 
+  async function handleSaveEdit(e: SubmitEvent<HTMLFormElement>, classId: number) {
+    e.preventDefault();
+    setError(null);
+    try {
+      const updated = await updateClass(campId, classId, { name: editName });
+      onUpdated(updated);
+      setEditingId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to rename class");
+    }
+  }
+
   async function handleDelete(classId: number) {
     setError(null);
     try {
       await deleteClass(campId, classId);
       onDeleted(classId);
+      if (editingId === classId) setEditingId(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to delete class");
     }
@@ -53,11 +75,43 @@ export function ClassesSection({ campId, classes, onCreated, onDeleted }: Props)
       ) : (
         <ul>
           {classes.map((cls) => (
-            <li key={cls.id} style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-              <span>{cls.name}</span>
-              <button type="button" onClick={() => handleDelete(cls.id)}>
-                Delete
-              </button>
+            <li
+              key={cls.id}
+              style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}
+            >
+              {editingId === cls.id ? (
+                <form
+                  onSubmit={(e) => handleSaveEdit(e, cls.id)}
+                  style={{ display: "flex", gap: "0.5rem", alignItems: "center", width: "100%" }}
+                >
+                  <input
+                    aria-label="Rename class"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    required
+                  />
+                  <button type="submit">Save</button>
+                  <button type="button" onClick={() => setEditingId(null)}>
+                    Cancel
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <span>{cls.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(cls.id);
+                      setEditName(cls.name);
+                    }}
+                  >
+                    Rename
+                  </button>
+                  <button type="button" onClick={() => handleDelete(cls.id)}>
+                    Delete
+                  </button>
+                </>
+              )}
             </li>
           ))}
         </ul>

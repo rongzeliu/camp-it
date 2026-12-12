@@ -7,6 +7,7 @@ import {
   listStations,
   listTeams,
   setCampDriveFolder,
+  updateCamp,
 } from "../api/client";
 import { CalendarsSection } from "../components/CalendarsSection";
 import { CampNav } from "../components/CampNav";
@@ -32,6 +33,12 @@ export function CampDetailPage() {
   const [cloneStart, setCloneStart] = useState("");
   const [cloneEnd, setCloneEnd] = useState("");
   const [cloneError, setCloneError] = useState<string | null>(null);
+  const [editingCamp, setEditingCamp] = useState(false);
+  const [editName, setEditName] = useState("");
+  const [editCode, setEditCode] = useState("");
+  const [editStart, setEditStart] = useState("");
+  const [editEnd, setEditEnd] = useState("");
+  const [editCampError, setEditCampError] = useState<string | null>(null);
 
   const id = Number(campId);
   const isInvalidId = !campId || Number.isNaN(id);
@@ -103,14 +110,88 @@ export function CampDetailPage() {
     }
   }
 
+  function startEditingCamp() {
+    if (!camp) return;
+    setEditCampError(null);
+    setEditName(camp.name);
+    setEditCode(camp.join_code);
+    setEditStart(camp.start_date);
+    setEditEnd(camp.end_date);
+    setEditingCamp(true);
+  }
+
+  async function handleSaveCamp(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!camp) return;
+    setEditCampError(null);
+    try {
+      const updated = await updateCamp(camp.id, {
+        name: editName,
+        join_code: editCode,
+        start_date: editStart,
+        end_date: editEnd,
+      });
+      setCamp(updated);
+      setEditingCamp(false);
+    } catch (err) {
+      setEditCampError(err instanceof Error ? err.message : "Failed to update camp");
+    }
+  }
+
   return (
     <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
       <CampNav campId={camp.id} />
-      <h1>{camp.name}</h1>
-      <p>Join code: {camp.join_code}</p>
-      <p>
-        {camp.start_date} to {camp.end_date}
-      </p>
+      {editingCamp ? (
+        <section>
+          <h2>Edit Camp Details</h2>
+          <form onSubmit={handleSaveCamp} style={{ display: "flex", gap: "0.5rem" }}>
+            <input
+              aria-label="Edit camp name"
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              required
+            />
+            <input
+              aria-label="Edit join code"
+              value={editCode}
+              onChange={(e) => setEditCode(e.target.value)}
+              required
+            />
+            <input
+              type="date"
+              aria-label="Edit start date"
+              value={editStart}
+              onChange={(e) => setEditStart(e.target.value)}
+              required
+            />
+            <input
+              type="date"
+              aria-label="Edit end date"
+              value={editEnd}
+              onChange={(e) => setEditEnd(e.target.value)}
+              required
+            />
+            <button type="submit">Save</button>
+            <button type="button" onClick={() => setEditingCamp(false)}>
+              Cancel
+            </button>
+          </form>
+          {editCampError && <p style={{ color: "red", marginTop: "0.5rem" }}>{editCampError}</p>}
+        </section>
+      ) : (
+        <>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
+            <h1 style={{ margin: 0 }}>{camp.name}</h1>
+            <button type="button" onClick={startEditingCamp}>
+              Edit Camp
+            </button>
+          </div>
+          <p>Join code: <code>{camp.join_code}</code></p>
+          <p>
+            {camp.start_date} to {camp.end_date}
+          </p>
+        </>
+      )}
 
       <CalendarsSection campId={camp.id} />
 
@@ -118,6 +199,7 @@ export function CampDetailPage() {
         campId={camp.id}
         classes={classes}
         onCreated={(cls) => setClasses((prev) => [...prev, cls])}
+        onUpdated={(cls) => setClasses((prev) => prev.map((c) => (c.id === cls.id ? cls : c)))}
         onDeleted={(classId) => setClasses((prev) => prev.filter((c) => c.id !== classId))}
       />
 
@@ -125,6 +207,9 @@ export function CampDetailPage() {
         campId={camp.id}
         stations={stations}
         onCreated={(station) => setStations((prev) => [...prev, station])}
+        onUpdated={(station) =>
+          setStations((prev) => prev.map((s) => (s.id === station.id ? station : s)))
+        }
         onDeleted={(stationId) => setStations((prev) => prev.filter((s) => s.id !== stationId))}
       />
 

@@ -1,6 +1,11 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import { Link } from "react-router-dom";
-import { createCalendar, listCalendars } from "../api/client";
+import {
+  createCalendar,
+  deleteCalendar,
+  listCalendars,
+  updateCalendar,
+} from "../api/client";
 import type { Calendar } from "../types";
 
 interface Props {
@@ -10,6 +15,8 @@ interface Props {
 export function CalendarsSection({ campId }: Props) {
   const [calendars, setCalendars] = useState<Calendar[]>([]);
   const [name, setName] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editName, setEditName] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -27,6 +34,29 @@ export function CalendarsSection({ campId }: Props) {
       setName("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create calendar");
+    }
+  }
+
+  async function handleSaveEdit(e: SubmitEvent<HTMLFormElement>, calendarId: number) {
+    e.preventDefault();
+    setError(null);
+    try {
+      const updated = await updateCalendar(campId, calendarId, { name: editName });
+      setCalendars((prev) => prev.map((c) => (c.id === calendarId ? updated : c)));
+      setEditingId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to rename calendar");
+    }
+  }
+
+  async function handleDelete(calendarId: number) {
+    setError(null);
+    try {
+      await deleteCalendar(campId, calendarId);
+      setCalendars((prev) => prev.filter((c) => c.id !== calendarId));
+      if (editingId === calendarId) setEditingId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete calendar");
     }
   }
 
@@ -48,8 +78,43 @@ export function CalendarsSection({ campId }: Props) {
       ) : (
         <ul>
           {calendars.map((cal) => (
-            <li key={cal.id}>
-              <Link to={`/camps/${campId}/calendars/${cal.id}`}>{cal.name}</Link>
+            <li
+              key={cal.id}
+              style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}
+            >
+              {editingId === cal.id ? (
+                <form
+                  onSubmit={(e) => handleSaveEdit(e, cal.id)}
+                  style={{ display: "flex", gap: "0.5rem", alignItems: "center", width: "100%" }}
+                >
+                  <input
+                    aria-label="Rename calendar"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                    required
+                  />
+                  <button type="submit">Save</button>
+                  <button type="button" onClick={() => setEditingId(null)}>
+                    Cancel
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <Link to={`/camps/${campId}/calendars/${cal.id}`}>{cal.name}</Link>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingId(cal.id);
+                      setEditName(cal.name);
+                    }}
+                  >
+                    Rename
+                  </button>
+                  <button type="button" onClick={() => handleDelete(cal.id)}>
+                    Delete
+                  </button>
+                </>
+              )}
             </li>
           ))}
         </ul>

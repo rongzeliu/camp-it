@@ -79,6 +79,17 @@ class CalendarCreate(BaseModel):
         if not v.strip():
             raise ValueError("field must not be empty")
         return v.strip()
+
+
+class CalendarUpdate(BaseModel):
+    name: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def must_not_be_empty(cls, v):
+        if v is not None and not v.strip():
+            raise ValueError("field must not be empty")
+        return v.strip() if v else v
     
 
 # Time Block

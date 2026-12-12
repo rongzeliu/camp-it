@@ -154,6 +154,27 @@ export function createCalendar(
   });
 }
 
+export function updateCalendar(
+  campId: number,
+  calendarId: number,
+  data: Partial<CalendarCreate>,
+): Promise<Calendar> {
+  return apiFetch<Calendar>(`/camps/${campId}/calendars/${calendarId}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export function deleteCalendar(
+  campId: number,
+  calendarId: number,
+): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(
+    `/camps/${campId}/calendars/${calendarId}`,
+    { method: "DELETE" },
+  );
+}
+
 // Time Blocks
 export function listTimeBlocks(
   campId: number,
