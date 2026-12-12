@@ -1,0 +1,25 @@
+databases:
+  - name: camp-it-db
+    plan: free
+    region: virginia
+
+services:
+  - type: web
+    name: camp-it
+    runtime: docker
+    plan: free
+    region: virginia
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: camp-it-db
+          property: connectionString
+      - key: SERVE_FRONTEND
+        value: "true"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

@@ -27,7 +27,7 @@ from app.routers import (
 
 app = FastAPI(title="camp-it")
 
-raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173")
+raw_origins = os.getenv("CORS_ORIGINS") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:5173"
 allow_origins = [origin.strip() for origin in raw_origins.split(",") if origin.strip()]
 
 app.add_middleware(

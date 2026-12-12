@@ -52,10 +52,15 @@ def _verify_state(state: str, secret: str) -> str | None:
 def _get_oauth_config() -> tuple[str, str, str, str]:
     client_id = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     client_secret = os.getenv("GOOGLE_CLIENT_SECRET", "").strip()
-    redirect_uri = os.getenv(
-        "GOOGLE_REDIRECT_URI", "http://localhost:8000/auth/google/callback"
-    ).strip()
-    frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").strip().rstrip("/")
+    render_url = os.getenv("RENDER_EXTERNAL_URL", "").strip().rstrip("/")
+    default_frontend = render_url or "http://localhost:5173"
+    default_redirect = (
+        f"{render_url}/auth/google/callback"
+        if render_url
+        else "http://localhost:8000/auth/google/callback"
+    )
+    redirect_uri = (os.getenv("GOOGLE_REDIRECT_URI") or default_redirect).strip()
+    frontend_url = (os.getenv("FRONTEND_URL") or default_frontend).strip().rstrip("/")
     return client_id, client_secret, redirect_uri, frontend_url
 
 
