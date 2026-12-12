@@ -19,7 +19,7 @@ const MODE_OPTIONS: { value: ThemeMode; label: string }[] = [
 ];
 
 const ACCENT_OPTIONS: { value: AccentTheme; label: string; color: string }[] = [
-  { value: "campfire", label: "Campfire", color: "#EA580C" },
+  { value: "campfire", label: "Campfire", color: "#D97757" },
   { value: "pine", label: "Pine", color: "#2F7D5B" },
   { value: "lake", label: "Lake", color: "#2563EB" },
   { value: "berry", label: "Berry", color: "#BE3A6B" },
@@ -91,7 +91,7 @@ export function AppHeader() {
                 className="swatch-dot"
                 style={{
                   backgroundColor:
-                    ACCENT_OPTIONS.find((o) => o.value === prefs.accent)?.color ?? "#EA580C",
+                    ACCENT_OPTIONS.find((o) => o.value === prefs.accent)?.color ?? "#D97757",
                 }}
               />
               <span>Customize</span>
