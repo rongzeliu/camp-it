@@ -130,9 +130,8 @@ export function TimeGridView({
                     height: "2.25rem",
                     padding: "0.4rem 0.5rem",
                     fontWeight: 700,
-                    fontFamily: "var(--display)",
-                    color: "var(--text-h)",
-                    borderBottom: "2px solid var(--border-strong)",
+                    color: "var(--text-primary)",
+                    borderBottom: "1px solid var(--border)",
                     boxSizing: "border-box",
                   }}
                 >
@@ -181,13 +180,13 @@ export function TimeGridView({
                           right: "4px",
                           height: `${heightPx}px`,
                           minHeight: 0,
-                          backgroundColor: "var(--accent-soft)",
+                          backgroundColor: "var(--accent-subtle)",
                           border: isSelected ? "2px solid var(--accent)" : "1px solid var(--accent)",
-                          borderRadius: "8px",
-                          padding: isCompact ? "0.1rem 0.4rem" : "0.25rem 0.5rem",
+                          borderRadius: "var(--radius-sm)",
+                          padding: isCompact ? "2px 6px" : "4px 8px",
                           boxSizing: "border-box",
                           overflow: "hidden",
-                          color: "var(--text-h)",
+                          color: "var(--text-primary)",
                           fontSize: "0.82rem",
                           textAlign: "left",
                           cursor: "pointer",
@@ -237,19 +236,18 @@ export function TimeGridView({
       {selectedBlock && (
         <div
           style={{
-            marginTop: "1.5rem",
-            padding: "1rem",
-            border: "1px solid #ccc",
-            borderRadius: "8px",
+            marginTop: "24px",
+            paddingTop: "16px",
+            borderTop: "1px solid var(--border)",
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <h3 style={{ margin: 0 }}>{selectedBlock.title}</h3>
-            <button type="button" onClick={() => setSelectedBlockId(null)}>
+            <button type="button" className="btn-compact" onClick={() => setSelectedBlockId(null)}>
               Close
             </button>
           </div>
-          <p style={{ margin: "0.25rem 0", color: "#555" }}>
+          <p className="muted" style={{ margin: "4px 0" }}>
             {new Date(selectedBlock.starts_at).toLocaleString([], {
               dateStyle: "short",
               timeStyle: "short",

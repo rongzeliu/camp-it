@@ -349,7 +349,6 @@ export function CalendarPage() {
         }}
       >
         <div>
-          <p className="eyebrow">Schedule</p>
           <h1 style={{ margin: 0, overflowWrap: "anywhere" }}>{calendar.name}</h1>
         </div>
         <button type="button" className="no-print btn-compact" onClick={() => window.print()}>
@@ -362,10 +361,9 @@ export function CalendarPage() {
           aria-label="Live schedule status"
           style={{
             display: "flex",
-            gap: "1.5rem",
+            gap: "24px",
             flexWrap: "wrap",
             alignItems: "center",
-            borderLeft: "4px solid var(--accent)",
           }}
         >
           {currentBlock && (

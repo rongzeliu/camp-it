@@ -93,12 +93,8 @@ export function HomePage() {
 
   return (
     <main>
-      <div style={{ marginBottom: "1.5rem" }}>
-        <p className="eyebrow">Camp Operations</p>
-        <h1>Your Camps</h1>
-        <p className="muted" style={{ maxWidth: "40rem" }}>
-          Organize schedules, rotations, leader rosters, and live points from one cozy home base.
-        </p>
+      <div style={{ marginBottom: "24px" }}>
+        <h1>Camps</h1>
       </div>
 
       {error && (
@@ -110,9 +106,11 @@ export function HomePage() {
       <div className="home-grid">
         <div className="home-col">
           <section>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
               <h2 style={{ margin: 0 }}>Active Camps</h2>
-              <span className="badge-pill">{camps.length}</span>
+              <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: "0.825rem" }}>
+                {camps.length}
+              </span>
             </div>
             {camps.length === 0 ? (
               <p className="muted">No active camps yet.</p>
@@ -193,40 +191,22 @@ export function HomePage() {
         </div>
 
         <div className="home-col">
-          <section>
-            <h2>Start a New Camp</h2>
-            <p className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.85rem" }}>
-              Set up dates and a join code for your leaders.
-            </p>
+          <div className="panel">
+            <h2>Create a Camp</h2>
             <CreateCampForm
               onCreated={(newCamp) => {
                 showToast("Camp created");
                 navigate(`/camps/${newCamp.id}`);
               }}
             />
-          </section>
+          </div>
 
-          <section>
-            <h2>Joining a Camp?</h2>
-            <p className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.85rem" }}>
-              Have a camp join code from your coordinator? Jump straight to your schedule.
+          <section style={{ paddingTop: "24px", marginTop: 0 }}>
+            <h2>Join an Existing Camp</h2>
+            <p className="muted" style={{ fontSize: "0.875rem", marginBottom: "12px" }}>
+              Enter a join code from your coordinator to open your schedule.
             </p>
-            <Link
-              to="/join"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "0.4rem",
-                padding: "0.5rem 0.95rem",
-                borderRadius: "var(--radius-sm)",
-                background: "var(--accent-soft)",
-                color: "var(--accent)",
-                fontFamily: "var(--display)",
-                fontWeight: 700,
-              }}
-            >
-              Join with code →
-            </Link>
+            <Link to="/join">Join with code</Link>
           </section>
         </div>
       </div>

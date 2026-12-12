@@ -2,28 +2,27 @@ interface Props {
   size?: number;
 }
 
-export function CampfireLogo({ size = 28 }: Props) {
+export function CampfireLogo({ size = 24 }: Props) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 40 40"
+      viewBox="0 0 32 32"
       fill="none"
       aria-hidden="true"
       style={{ flexShrink: 0, display: "block" }}
     >
-      <rect width="40" height="40" rx="11" fill="var(--logo-bg)" />
-      <path d="M9.5 31.5L30.5 26.5" stroke="#8C5332" strokeWidth="3.6" strokeLinecap="round" />
-      <path d="M9.5 26.5L30.5 31.5" stroke="#6B3D22" strokeWidth="3.6" strokeLinecap="round" />
+      <path d="M5.5 26.5L26.5 21.5" stroke="var(--text-muted)" strokeWidth="2.8" strokeLinecap="round" />
+      <path d="M5.5 21.5L26.5 26.5" stroke="var(--text-primary)" strokeWidth="2.8" strokeLinecap="round" />
       <path
-        d="M20 7.5C20 7.5 28.5 13.8 28.5 20.6C28.5 25.4 24.7 28.8 20 28.8C15.3 28.8 11.5 25.4 11.5 20.6C11.5 17.7 13.1 15.1 14.9 13.4C14.7 15.4 15.8 16.5 16.9 16.5C15.8 13.2 17.6 9.6 20 7.5Z"
+        d="M16 3.5C16 3.5 23.5 9.2 23.5 15.6C23.5 20.1 20.1 23.2 16 23.2C11.9 23.2 8.5 20.1 8.5 15.6C8.5 12.9 9.9 10.6 11.5 9C11.4 10.8 12.3 11.8 13.3 11.8C12.3 8.8 13.9 5.4 16 3.5Z"
         fill="var(--accent)"
       />
       <path
-        d="M20.2 15.2C20.2 15.2 24.4 18.4 24.4 22.1C24.4 24.7 22.4 26.6 20 26.6C17.6 26.6 15.6 24.7 15.6 22.1C15.6 19.6 17.9 17.1 20.2 15.2Z"
-        fill="#FBBF24"
+        d="M16.1 10.8C16.1 10.8 19.6 13.5 19.6 16.8C19.6 19.1 18 20.8 16 20.8C14 20.8 12.4 19.1 12.4 16.8C12.4 14.6 14.3 12.4 16.1 10.8Z"
+        fill="var(--bg)"
+        fillOpacity="0.45"
       />
-      <circle cx="27.5" cy="9.5" r="1.6" fill="#F59E0B" />
     </svg>
   );
 }

@@ -28,7 +28,6 @@ export function ToastHost() {
     <div className="toast-stack no-print" role="status" aria-live="polite">
       {toasts.map((toast) => (
         <div key={toast.id} className="toast-item">
-          <span className="toast-dot" aria-hidden="true" />
           <span>{toast.text}</span>
         </div>
       ))}

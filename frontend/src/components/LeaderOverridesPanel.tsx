@@ -69,7 +69,7 @@ export function LeaderOverridesPanel({
   return (
     <section style={{ marginTop: "1.5rem" }}>
       <h2>One-Off Leader Overrides</h2>
-      <p style={{ marginBottom: "0.75rem", color: "#64748b" }}>
+      <p className="muted" style={{ marginBottom: "12px" }}>
         Move a specific leader to a different station (or add a note) for one time block without changing their team.
       </p>
 
@@ -146,7 +146,7 @@ export function LeaderOverridesPanel({
                 <strong>{ov.leader_name}</strong>
                 <span>on {blk ? blk.title : `Block #${ov.time_block_id}`}</span>
                 <span>→ {ov.station_name ?? "Floating / Off-station"}</span>
-                {ov.note && <span style={{ color: "#64748b" }}>({ov.note})</span>}
+                {ov.note && <span className="muted">({ov.note})</span>}
                 {canEdit && (
                   <button
                     type="button"

@@ -186,13 +186,10 @@ export function CampDetailPage() {
       ) : (
         <div className="camp-hero">
           <div style={{ minWidth: 0 }}>
-            <p className="eyebrow">Camp Overview</p>
             <h1 style={{ margin: 0, overflowWrap: "anywhere" }}>{camp.name}</h1>
             <div className="camp-meta-row">
-              <span className="badge-pill accent">Code: {camp.join_code}</span>
-              <span className="badge-pill">
-                {formatDateRange(camp.start_date, camp.end_date)}
-              </span>
+              <code>{camp.join_code}</code>
+              <span>{formatDateRange(camp.start_date, camp.end_date)}</span>
             </div>
           </div>
           <button type="button" className="btn-compact" onClick={startEditingCamp}>
@@ -255,7 +252,7 @@ export function CampDetailPage() {
                 target="_blank"
                 rel="noreferrer"
               >
-                {camp.drive_folder_id} ↗
+                {camp.drive_folder_id}
               </a>
             </p>
           )}

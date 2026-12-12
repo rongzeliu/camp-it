@@ -77,7 +77,7 @@ export function BlockResources({ campId, calendarId, blockId }: Props) {
   }
 
   return (
-    <div style={{ marginTop: "0.5rem", paddingLeft: "1rem", borderLeft: "2px solid #ccc" }}>
+    <div style={{ marginTop: "8px", paddingLeft: "16px" }}>
       <form
         onSubmit={handleSubmit}
         style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.5rem" }}
@@ -127,9 +127,9 @@ export function BlockResources({ campId, calendarId, blockId }: Props) {
                   href={syncedMap[res.id].drive_file_url}
                   target="_blank"
                   rel="noreferrer"
-                  style={{ fontSize: "0.85rem", color: "#15803d" }}
+                  style={{ fontSize: "0.85rem", color: "var(--success)" }}
                 >
-                  ✓ Synced to {syncedMap[res.id].folder_path} ↗
+                  Synced to {syncedMap[res.id].folder_path}
                 </a>
               )}
             </li>

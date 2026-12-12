@@ -15,14 +15,12 @@ export interface BarSegment {
 }
 
 const SEGMENT_COLORS = [
-  "#2563eb",
-  "#16a34a",
-  "#d97706",
-  "#9333ea",
-  "#dc2626",
-  "#0891b2",
-  "#db2777",
-  "#4f46e5",
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
 ];
 
 function getBarSegments(
@@ -152,10 +150,9 @@ export function LeaderboardPage() {
         }}
       >
         <div style={{ minWidth: 0 }}>
-          <p className="eyebrow">Live Standings</p>
-          <h1 style={{ margin: 0, overflowWrap: "anywhere" }}>{camp.name}</h1>
-          <p className="muted" style={{ fontSize: "0.95rem", marginTop: "0.25rem" }}>
-            Live Leaderboard · auto-refreshes every 5s
+          <h1 style={{ margin: 0, overflowWrap: "anywhere" }}>{camp.name} — Leaderboard</h1>
+          <p className="muted" style={{ fontSize: "0.875rem", marginTop: "4px" }}>
+            Auto-refreshes every 5s
           </p>
         </div>
         {hasMultipleCategories && (
@@ -247,9 +244,10 @@ export function LeaderboardPage() {
                     className={change ? "leaderboard-bar-changed" : undefined}
                     style={{
                       width: "100%",
-                      height: "2.15rem",
-                      backgroundColor: "var(--surface-muted)",
-                      borderRadius: "10px",
+                      height: "32px",
+                      backgroundColor: "var(--surface)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "var(--radius-sm)",
                       overflow: "hidden",
                       display: "flex",
                     }}

@@ -19,10 +19,10 @@ const MODE_OPTIONS: { value: ThemeMode; label: string }[] = [
 ];
 
 const ACCENT_OPTIONS: { value: AccentTheme; label: string; color: string }[] = [
-  { value: "campfire", label: "Campfire", color: "#D97757" },
-  { value: "pine", label: "Pine", color: "#2F7D5B" },
-  { value: "lake", label: "Lake", color: "#2563EB" },
-  { value: "berry", label: "Berry", color: "#BE3A6B" },
+  { value: "campfire", label: "Campfire", color: "#C25E3E" },
+  { value: "pine", label: "Pine", color: "#2D6E52" },
+  { value: "lake", label: "Lake", color: "#2558B8" },
+  { value: "berry", label: "Berry", color: "#A8325E" },
 ];
 
 export function AppHeader() {
@@ -73,7 +73,7 @@ export function AppHeader() {
     <header className="app-header no-print">
       <div className="app-header-inner">
         <Link to="/" className="brand-link" aria-label="camp-it home">
-          <CampfireLogo size={32} />
+          <CampfireLogo size={24} />
           <span>camp-it</span>
         </Link>
 
@@ -85,16 +85,13 @@ export function AppHeader() {
               aria-expanded={menuOpen}
               aria-haspopup="dialog"
               onClick={() => setMenuOpen((v) => !v)}
-              style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}
+              style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}
             >
               <span
-                className="swatch-dot"
-                style={{
-                  backgroundColor:
-                    ACCENT_OPTIONS.find((o) => o.value === prefs.accent)?.color ?? "#D97757",
-                }}
+                className="swatch-square"
+                style={{ backgroundColor: "var(--accent)" }}
               />
-              <span>Customize</span>
+              <span>Theme</span>
             </button>
 
             {menuOpen && (
@@ -113,7 +110,7 @@ export function AppHeader() {
                   ))}
                 </div>
 
-                <p className="theme-popover-label">Camp Accent</p>
+                <p className="theme-popover-label">Accent</p>
                 <div className="swatch-grid" role="group" aria-label="Accent color">
                   {ACCENT_OPTIONS.map((opt) => (
                     <button
@@ -122,7 +119,7 @@ export function AppHeader() {
                       className={`swatch-btn${prefs.accent === opt.value ? " active" : ""}`}
                       onClick={() => updatePrefs({ ...prefs, accent: opt.value })}
                     >
-                      <span className="swatch-dot" style={{ backgroundColor: opt.color }} />
+                      <span className="swatch-square" style={{ backgroundColor: opt.color }} />
                       <span>{opt.label}</span>
                     </button>
                   ))}
@@ -133,22 +130,16 @@ export function AppHeader() {
 
           {session ? (
             <>
-              <div className="session-pill" title={session.google_email ?? session.leader_name}>
-                <span className="session-pill-text">
-                  <strong>{session.leader_name}</strong>
-                  {session.google_email ? " · Drive" : ` · ${session.role}`}
-                  {session.team_name ? ` · ${session.team_name}` : ""}
-                </span>
-              </div>
+              <span className="session-info" title={session.google_email ?? session.leader_name}>
+                <strong>{session.leader_name}</strong>
+                {session.team_name ? ` · ${session.team_name}` : ""}
+              </span>
               <button type="button" className="btn-compact" onClick={handleSignOut}>
                 Sign out
               </button>
             </>
           ) : (
-            <a
-              href={`${API_BASE}/auth/google/login?return_to=/`}
-              style={{ fontSize: "0.9rem", padding: "0.3rem 0.5rem" }}
-            >
+            <a href={`${API_BASE}/auth/google/login?return_to=/`} style={{ fontSize: "0.875rem" }}>
               Sign in with Google
             </a>
           )}

@@ -71,7 +71,7 @@ export function RotationMatrix({
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
           <thead>
             <tr>
-              <th style={{ textAlign: "left", padding: "0.5rem", borderBottom: "2px solid #ccc" }}>
+              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid var(--border)" }}>
                 Time Block
               </th>
               {classes.map((cls) => (
@@ -133,16 +133,16 @@ export function RotationMatrix({
                       <div
                         style={{
                           fontSize: "0.84em",
-                          color: "#b45309",
-                          marginTop: "0.3rem",
+                          color: "var(--warning)",
+                          marginTop: "4px",
                           display: "flex",
-                          gap: "0.45rem",
+                          gap: "8px",
                           alignItems: "center",
                           flexWrap: "wrap",
                         }}
                       >
                         <span style={{ overflowWrap: "anywhere" }}>
-                          ⚠ Overlap: {overlaps.join(", ")}
+                          Overlap: {overlaps.join(", ")}
                         </span>
                         <button
                           type="button"
@@ -197,7 +197,7 @@ export function RotationMatrix({
                         style={{
                           padding: "0.5rem",
                           verticalAlign: "top",
-                          backgroundColor: isOverlap ? "rgba(245, 158, 11, 0.16)" : undefined,
+                          backgroundColor: isOverlap ? "var(--warning-subtle)" : undefined,
                         }}
                       >
                         <select

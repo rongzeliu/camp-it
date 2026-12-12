@@ -50,42 +50,44 @@ export function JoinCampPage() {
   }
 
   return (
-    <main style={{ maxWidth: "30rem" }}>
-      <Link to="/" style={{ fontSize: "0.92rem" }}>
-        ← Back to camps
-      </Link>
-      <section style={{ marginTop: "1rem" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", marginBottom: "0.5rem" }}>
-          <CampfireLogo size={36} />
-          <h1 style={{ margin: 0, fontSize: "1.6rem" }}>Join a Camp</h1>
+    <main>
+      <div style={{ maxWidth: "420px" }}>
+        <Link to="/" style={{ fontSize: "0.875rem" }}>
+          Back to camps
+        </Link>
+        <div className="panel" style={{ marginTop: "16px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" }}>
+            <CampfireLogo size={24} />
+            <h1 style={{ margin: 0, fontSize: "1.4rem" }}>Join a Camp</h1>
+          </div>
+          <p className="muted" style={{ marginBottom: "16px", fontSize: "0.875rem" }}>
+            Enter your camp join code and full name from the roster.
+          </p>
+          <form onSubmit={handleSubmit} className="form-stack">
+            <input
+              placeholder="Camp join code"
+              value={joinCode}
+              onChange={(e) => setJoinCode(e.target.value)}
+              required
+            />
+            <input
+              placeholder="Your full name"
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              required
+            />
+            <input
+              placeholder="Team name (optional)"
+              value={teamName}
+              onChange={(e) => setTeamName(e.target.value)}
+            />
+            <button type="submit" disabled={submitting}>
+              {submitting ? "Joining..." : "Join Camp"}
+            </button>
+            {error && <p style={{ color: "var(--danger)", margin: 0 }}>{error}</p>}
+          </form>
         </div>
-        <p className="muted" style={{ marginBottom: "1.25rem", fontSize: "0.94rem" }}>
-          Enter your camp code and full name from the roster to jump straight to your schedule.
-        </p>
-        <form onSubmit={handleSubmit} className="form-stack">
-          <input
-            placeholder="Camp join code"
-            value={joinCode}
-            onChange={(e) => setJoinCode(e.target.value)}
-            required
-          />
-          <input
-            placeholder="Your full name"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            required
-          />
-          <input
-            placeholder="Team name (optional)"
-            value={teamName}
-            onChange={(e) => setTeamName(e.target.value)}
-          />
-          <button type="submit" disabled={submitting}>
-            {submitting ? "Joining..." : "Join Camp"}
-          </button>
-          {error && <p style={{ color: "var(--danger)", margin: 0 }}>{error}</p>}
-        </form>
-      </section>
+      </div>
     </main>
   );
 }

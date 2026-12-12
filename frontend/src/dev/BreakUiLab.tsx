@@ -314,7 +314,7 @@ const MODES: { id: FixtureMode; label: string }[] = [
   { id: "huge", label: "Huge" },
 ];
 
-const BAR_COLORS = ["#EA580C", "#2F7D5B", "#2563EB", "#BE3A6B"];
+const BAR_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-5)"];
 
 export function BreakUiLab() {
   const [mode, setMode] = useState<FixtureMode>("worst");
@@ -327,13 +327,10 @@ export function BreakUiLab() {
 
       <div className="camp-hero">
         <div style={{ minWidth: 0 }}>
-          <p className="eyebrow">Break-UI Stress Lab ({mode})</p>
           <h1 style={{ margin: 0, overflowWrap: "anywhere" }}>{data.campName}</h1>
           <div className="camp-meta-row">
-            <span className="badge-pill accent" style={{ maxWidth: "100%", overflowWrap: "anywhere", whiteSpace: "normal" }}>
-              Code: {data.joinCode}
-            </span>
-            <span className="badge-pill">{data.dateRange}</span>
+            <code>{data.joinCode}</code>
+            <span>{data.dateRange}</span>
           </div>
           {data.driveFolderId && (
             <p className="muted" style={{ fontSize: "0.85rem", marginTop: "0.45rem", overflowWrap: "anywhere" }}>
@@ -399,9 +396,10 @@ export function BreakUiLab() {
                   <div
                     style={{
                       width: "100%",
-                      height: "1.5rem",
-                      background: "var(--surface-muted)",
-                      borderRadius: "8px",
+                      height: "24px",
+                      background: "var(--surface)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "var(--radius-sm)",
                       overflow: "hidden",
                       display: "flex",
                     }}
@@ -460,13 +458,13 @@ export function BreakUiLab() {
           flexWrap: "wrap",
           justifyContent: "center",
           gap: "0.2rem",
-          padding: "0.3rem",
-          borderRadius: "16px",
+          padding: "4px",
+          borderRadius: "var(--radius-lg)",
           background: "var(--surface)",
-          border: "1px solid var(--border-strong)",
-          boxShadow: "var(--shadow-pop)",
+          border: "1px solid var(--border)",
+          boxShadow: "var(--shadow-overlay)",
           width: "max-content",
-          maxWidth: "calc(100vw - 1rem)",
+          maxWidth: "calc(100vw - 16px)",
         }}
       >
         {MODES.map((m) => (
@@ -476,12 +474,12 @@ export function BreakUiLab() {
             className="btn-compact"
             onClick={() => setMode(m.id)}
             style={{
-              borderRadius: "999px",
-              padding: "0.25rem 0.6rem",
-              minHeight: "1.85rem",
+              borderRadius: "var(--radius-md)",
+              padding: "4px 10px",
+              minHeight: "28px",
               fontSize: "0.8rem",
               borderColor: mode === m.id ? "var(--accent)" : "transparent",
-              background: mode === m.id ? "var(--accent-soft)" : "transparent",
+              background: mode === m.id ? "var(--accent-subtle)" : "transparent",
               color: mode === m.id ? "var(--accent)" : "var(--text-muted)",
               whiteSpace: "nowrap",
             }}

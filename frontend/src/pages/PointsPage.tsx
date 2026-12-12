@@ -123,7 +123,6 @@ export function PointsPage() {
   return (
     <main>
       <CampNav campId={id} />
-      <p className="eyebrow">Points &amp; Ledger</p>
       <h1>{camp.name} — Points</h1>
 
       <section>

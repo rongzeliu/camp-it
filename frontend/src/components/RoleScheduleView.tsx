@@ -96,13 +96,13 @@ export function RoleScheduleView({
             <li key={block.id} style={{ marginBottom: "0.75rem" }}>
               <strong>{block.title}</strong> ({formatRange(block.starts_at, block.ends_at)}) —{" "}
               {arriving.length === 0 ? (
-                <span style={{ color: "#666" }}>No classes scheduled</span>
+                <span className="muted">No classes scheduled</span>
               ) : (
                 <span>
                   {arriving.join(", ")}
                   {arriving.length > 1 && (
-                    <span style={{ color: "#9a6700", marginLeft: "0.5rem" }}>
-                      (⚠ {arriving.length} classes)
+                    <span style={{ color: "var(--warning)", marginLeft: "8px" }}>
+                      (Overlap: {arriving.length} classes)
                     </span>
                   )}
                 </span>

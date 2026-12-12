@@ -147,8 +147,7 @@ export function TasksPage() {
   return (
     <main>
       <CampNav campId={id} />
-      <p className="eyebrow">Operations Checklist</p>
-      <h1>{camp.name} — Tasks (CSJ &amp; Coord)</h1>
+      <h1>{camp.name} — Tasks</h1>
 
       <section>
         <h2>Add Task</h2>
@@ -249,9 +248,7 @@ export function TasksPage() {
                 </strong>
                 {task.due_date && <span className="muted">(Due {formatDate(task.due_date)})</span>}
                 {task.time_block_title && (
-                  <span className="badge-pill accent" style={{ fontSize: "0.82rem" }}>
-                    {task.time_block_title}
-                  </span>
+                  <span className="meta-tag accent">{task.time_block_title}</span>
                 )}
                 <select
                   aria-label={`Status for ${task.title}`}
