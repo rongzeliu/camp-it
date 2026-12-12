@@ -77,7 +77,9 @@ if os.getenv("SERVE_FRONTEND", "").lower() == "true" and dist_dir.is_dir():
         if (
             request.method == "GET"
             and "text/html" in accept
-            and not path.startswith(("/assets/", "/health", "/docs", "/openapi.json", "/redoc"))
+            and not path.startswith(
+                ("/assets/", "/auth/", "/health", "/docs", "/openapi.json", "/redoc")
+            )
         ):
             candidate = dist_dir / path.lstrip("/")
             if path != "/" and candidate.is_file():
