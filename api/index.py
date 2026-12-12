@@ -47,8 +47,6 @@ async def app(scope, receive, send):
     if scope["type"] == "http":
         _ensure_schema()
         path = scope.get("path", "")
-        if path == "/api" or path == "/api/":
-            scope = {**scope, "path": "/"}
-        elif path.startswith("/api/"):
-            scope = {**scope, "path": path[4:]}
+        if path == "/api" or path.startswith("/api/"):
+            scope = {**scope, "root_path": "/api"}
     await fastapi_app(scope, receive, send)
