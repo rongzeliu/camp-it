@@ -1,4 +1,4 @@
-from fastapi import Depends, HTTPException
+from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 from app import models
 from app.database import SessionLocal
@@ -53,3 +53,25 @@ def get_valid_time_block(
     if time_block is None:
         raise HTTPException(status_code=404, detail="Time block not found")
     return time_block
+
+
+def require_coord(
+    camp_id: int,
+    x_actor_leader_id: int | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> None:
+    if x_actor_leader_id is None:
+        return
+    membership = (
+        db.query(models.CampMembership)
+        .filter(
+            models.CampMembership.camp_id == camp_id,
+            models.CampMembership.leader_id == x_actor_leader_id,
+        )
+        .first()
+    )
+    if membership is None or membership.role != "coord":
+        raise HTTPException(
+            status_code=403,
+            detail="Only Coords can modify schedule structure",
+        )

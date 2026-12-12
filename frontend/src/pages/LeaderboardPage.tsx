@@ -1,0 +1,205 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { getCamp, getLeaderboard } from "../api/client";
+import type { Camp, LeaderboardEntry } from "../types";
+
+export interface BarSegment {
+  key: string;
+  label: string;
+  value: number;
+  color: string;
+}
+
+const BAR_COLORS = [
+  "#2563eb",
+  "#16a34a",
+  "#d97706",
+  "#9333ea",
+  "#dc2626",
+  "#0891b2",
+];
+
+// Structured for future stacked/split segments (e.g. station/activity breakdown)
+function getBarSegments(entry: LeaderboardEntry, index: number): BarSegment[] {
+  return [
+    {
+      key: "total",
+      label: "Total",
+      value: Math.max(0, entry.total_points),
+      color: BAR_COLORS[index % BAR_COLORS.length],
+    },
+  ];
+}
+
+export function LeaderboardPage() {
+  const { campId } = useParams();
+  const id = Number(campId);
+  const isInvalidId = !campId || Number.isNaN(id);
+
+  const [camp, setCamp] = useState<Camp | null>(null);
+  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [deltas, setDeltas] = useState<Record<number, { diff: number; pulseId: number }>>({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const prevScoresRef = useRef<Map<number, number> | null>(null);
+  const pulseCounterRef = useRef(0);
+
+  useEffect(() => {
+    if (isInvalidId) return;
+
+    let cancelled = false;
+    let clearTimer: number | undefined;
+
+    function fetchBoard() {
+      Promise.all([getCamp(id), getLeaderboard(id)])
+        .then(([campData, boardData]) => {
+          if (cancelled) return;
+
+          if (prevScoresRef.current !== null) {
+            const nextDeltas: Record<number, { diff: number; pulseId: number }> = {};
+            for (const entry of boardData) {
+              const prev = prevScoresRef.current.get(entry.class_id) ?? 0;
+              const diff = entry.total_points - prev;
+              if (diff !== 0) {
+                pulseCounterRef.current += 1;
+                nextDeltas[entry.class_id] = { diff, pulseId: pulseCounterRef.current };
+              }
+            }
+            if (Object.keys(nextDeltas).length > 0) {
+              setDeltas((existing) => ({ ...existing, ...nextDeltas }));
+              window.clearTimeout(clearTimer);
+              clearTimer = window.setTimeout(() => {
+                if (!cancelled) setDeltas({});
+              }, 2600);
+            }
+          }
+
+          prevScoresRef.current = new Map(boardData.map((e) => [e.class_id, e.total_points]));
+          setCamp(campData);
+          setEntries(boardData);
+          setError(null);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setError(err instanceof Error ? err.message : "Failed to load leaderboard");
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    }
+
+    fetchBoard();
+    const interval = window.setInterval(fetchBoard, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      window.clearTimeout(clearTimer);
+    };
+  }, [id, isInvalidId]);
+
+  if (isInvalidId) return <p>Invalid camp ID.</p>;
+  if (loading) return <p>Loading leaderboard...</p>;
+  if (error) return <p>Error: {error}</p>;
+  if (!camp) return <p>Camp not found.</p>;
+
+  const maxPoints = Math.max(1, ...entries.map((e) => Math.max(0, e.total_points)));
+
+  return (
+    <main
+      style={{
+        padding: "3rem 2rem",
+        fontFamily: "system-ui",
+        maxWidth: "56rem",
+        margin: "0 auto",
+        textAlign: "left",
+      }}
+    >
+      <div style={{ marginBottom: "1rem", fontSize: "0.9rem" }}>
+        <Link to={`/camps/${id}/points`}>← Points Ledger</Link>
+      </div>
+      <h1 style={{ fontSize: "2.5rem", marginBottom: "0.25rem" }}>{camp.name}</h1>
+      <p style={{ fontSize: "1.05rem", color: "#555", marginTop: 0, marginBottom: "2rem" }}>
+        Live Leaderboard (auto-refreshes every 5s)
+      </p>
+
+      {entries.length === 0 ? (
+        <p style={{ fontSize: "1.25rem" }}>No classes yet.</p>
+      ) : (
+        <div
+          role="img"
+          aria-label="Class points leaderboard bar chart"
+          style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}
+        >
+          {entries.map((entry, idx) => {
+            const segments = getBarSegments(entry, idx);
+            const change = deltas[entry.class_id];
+
+            return (
+              <div key={entry.class_id}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "baseline",
+                    marginBottom: "0.4rem",
+                    fontSize: "1.25rem",
+                  }}
+                >
+                  <span>
+                    <strong>#{idx + 1}</strong> {entry.class_name}
+                  </span>
+                  <span style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+                    {change && (
+                      <span
+                        key={change.pulseId}
+                        className="leaderboard-delta-pill"
+                        style={{
+                          fontSize: "0.95rem",
+                          fontWeight: 600,
+                          color: change.diff > 0 ? "#15803d" : "#b91c1c",
+                        }}
+                      >
+                        {change.diff > 0 ? `+${change.diff}` : change.diff}
+                      </span>
+                    )}
+                    <strong>{entry.total_points} pts</strong>
+                  </span>
+                </div>
+
+                <div
+                  key={change ? `bar-${change.pulseId}` : "bar-static"}
+                  className={change ? "leaderboard-bar-changed" : undefined}
+                  style={{
+                    width: "100%",
+                    height: "2.25rem",
+                    backgroundColor: "rgba(128, 128, 128, 0.15)",
+                    borderRadius: "8px",
+                    overflow: "hidden",
+                    display: "flex",
+                  }}
+                >
+                  {segments.map((seg) => {
+                    const widthPct = (seg.value / maxPoints) * 100;
+                    return (
+                      <div
+                        key={seg.key}
+                        title={`${seg.label}: ${seg.value} pts`}
+                        style={{
+                          width: `${widthPct}%`,
+                          height: "100%",
+                          backgroundColor: seg.color,
+                          transition: "width 650ms cubic-bezier(0.22, 1, 0.36, 1)",
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </main>
+  );
+}

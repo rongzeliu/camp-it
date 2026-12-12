@@ -11,6 +11,7 @@ class Camp(Base):
     start_date = Column(Date, nullable = False)
     end_date = Column(Date, nullable = False)
     deleted_at = Column(DateTime(timezone = True))
+    drive_folder_id = Column(Text)
 
 class Calendar(Base):
     __tablename__ = "calendar"
@@ -90,6 +91,8 @@ class Account(Base):
     leader_id = Column(BigInteger, ForeignKey("leader.id"), nullable = False)
     google_sub = Column(Text, nullable = False, unique = True)
     email = Column(Text, nullable = False, unique = True)
+    google_access_token = Column(Text)
+    google_refresh_token = Column(Text)
     
 class LeaderOverride(Base):
     __tablename__ = "leader_override"
@@ -97,3 +100,16 @@ class LeaderOverride(Base):
     leader_id = Column(BigInteger, ForeignKey("leader.id"), primary_key = True)
     station_id = Column(BigInteger, ForeignKey("station.id"))
     note = Column(Text)
+
+
+class Task(Base):
+    __tablename__ = "task"
+    id = Column(BigInteger, primary_key=True)
+    camp_id = Column(BigInteger, ForeignKey("camp.id", ondelete="CASCADE"), nullable=False)
+    title = Column(Text, nullable=False)
+    description = Column(Text)
+    status = Column(Text, nullable=False, server_default="todo")
+    due_date = Column(Date)
+    assignee_leader_id = Column(BigInteger, ForeignKey("leader.id", ondelete="SET NULL"))
+    time_block_id = Column(BigInteger, ForeignKey("time_block.id", ondelete="SET NULL"))
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

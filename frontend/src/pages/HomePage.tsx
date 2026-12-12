@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { listCamps } from "../api/client";
+import { API_BASE, listCamps } from "../api/client";
 import { CreateCampForm } from "../components/CreateCampForm";
 import type { Camp } from "../types";
 
@@ -22,6 +22,10 @@ export function HomePage() {
   return (
     <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
       <h1>camp-it</h1>
+      <p style={{ display: "flex", gap: "1rem", flexWrap: "wrap", marginBottom: "1rem" }}>
+        <Link to="/join">Join a camp with code →</Link>
+        <a href={`${API_BASE}/auth/google/login?return_to=/`}>Sign in with Google</a>
+      </p>
       <CreateCampForm onCreated={(newCamp) => setCamps([...camps, newCamp])} />
       <ul>
         {camps.map((camp) => (

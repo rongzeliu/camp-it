@@ -74,12 +74,15 @@ def delete_class(camp_id: int, class_id: int, db: Session = Depends(get_db)):
     if camp_class is None:
         raise HTTPException(status_code=404, detail="Class not found")
     try:
+        db.query(models.BlockAssignment).filter(
+            models.BlockAssignment.class_id == class_id
+        ).delete()
         db.delete(camp_class)
         db.commit()
     except IntegrityError:
         db.rollback()
         raise HTTPException(
             status_code=409,
-            detail="Cannot delete class while point events still reference it",
+            detail="Cannot delete class while teams or point events still reference it",
         )
     return {"message": "Class deleted"}

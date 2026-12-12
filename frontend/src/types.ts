@@ -5,6 +5,7 @@ export interface Camp {
   join_code: string;
   start_date: string; // ISO date string from JSON, e.g. "2027-07-01"
   end_date: string;
+  drive_folder_id: string | null;
 }
 
 export interface CampCreate {
@@ -141,4 +142,124 @@ export interface ResourceUpdate {
   kind?: ResourceKind;
   label?: string;
   url?: string;
+}
+
+// Block Assignment (Station Rotation)
+export interface BlockAssignment {
+  time_block_id: number;
+  class_id: number;
+  station_id: number;
+}
+
+// Camp Membership (Roster)
+export type MembershipRole = "leader" | "csj" | "coord";
+
+export interface CampMembership {
+  camp_id: number;
+  leader_id: number;
+  leader_name: string;
+  role: MembershipRole;
+  team_id: number | null;
+}
+
+export interface CampMembershipCreate {
+  full_name: string;
+  role: MembershipRole;
+  team_id?: number | null;
+}
+
+export interface CampMembershipUpdate {
+  role?: MembershipRole;
+  team_id?: number | null;
+}
+
+// Points & Leaderboard
+export interface PointEvent {
+  id: number;
+  class_id: number;
+  class_name: string;
+  awarded_by: number;
+  awarded_by_name: string;
+  time_block_id: number | null;
+  amount: number;
+  reason: string;
+  created_at: string;
+}
+
+export interface PointEventCreate {
+  class_id: number;
+  awarded_by: number;
+  amount: number;
+  reason: string;
+  time_block_id?: number | null;
+}
+
+export interface LeaderboardEntry {
+  class_id: number;
+  class_name: string;
+  total_points: number;
+}
+
+// Join Camp
+export interface CampJoinRequest {
+  join_code: string;
+  full_name: string;
+  team_name?: string | null;
+}
+
+export interface CampJoinResponse {
+  camp_id: number;
+  camp_name: string;
+  leader_id: number;
+  leader_name: string;
+  role: MembershipRole;
+  team_id: number | null;
+  team_name: string | null;
+  class_id: number | null;
+  station_id: number | null;
+  default_calendar_id: number | null;
+  google_email?: string | null;
+}
+
+// Google Drive Sync
+export interface DriveSyncResponse {
+  synced: boolean;
+  folder_path: string;
+  drive_file_id: string;
+  drive_file_url: string;
+}
+
+// Task (CSJ & Coord only)
+export type TaskStatus = "todo" | "in_progress" | "done";
+
+export interface Task {
+  id: number;
+  camp_id: number;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  due_date: string | null;
+  assignee_leader_id: number | null;
+  assignee_name: string | null;
+  time_block_id: number | null;
+  time_block_title: string | null;
+  created_at: string;
+}
+
+export interface TaskCreate {
+  title: string;
+  description?: string | null;
+  status?: TaskStatus;
+  due_date?: string | null;
+  assignee_leader_id?: number | null;
+  time_block_id?: number | null;
+}
+
+export interface TaskUpdate {
+  title?: string;
+  description?: string | null;
+  status?: TaskStatus;
+  due_date?: string | null;
+  assignee_leader_id?: number | null;
+  time_block_id?: number | null;
 }

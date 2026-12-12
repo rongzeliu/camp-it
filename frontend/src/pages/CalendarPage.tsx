@@ -1,0 +1,503 @@
+import { useEffect, useState, type SubmitEvent } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import {
+  createTimeBlock,
+  deleteTimeBlock,
+  getCalendar,
+  listBlockAssignments,
+  listClasses,
+  listStations,
+  listTimeBlocks,
+  shiftTimeBlocks,
+  updateTimeBlock,
+} from "../api/client";
+import { BlockResources } from "../components/BlockResources";
+import { RoleScheduleView } from "../components/RoleScheduleView";
+import { RotationMatrix } from "../components/RotationMatrix";
+import { TimeGridView } from "../components/TimeGridView";
+import { getCampSession } from "../session";
+import type { BlockAssignment, Calendar, CampClass, Station, TimeBlock } from "../types";
+
+type ScheduleView = "blocks" | "grid" | "matrix" | "class" | "station";
+
+function parseInitialView(raw: string | null): ScheduleView {
+  if (raw === "grid" || raw === "matrix" || raw === "class" || raw === "station") {
+    return raw;
+  }
+  return "blocks";
+}
+
+function toDatetimeLocalValue(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function CalendarPage() {
+  const { campId, calendarId } = useParams();
+  const [searchParams] = useSearchParams();
+  const cId = Number(campId);
+  const calId = Number(calendarId);
+  const isInvalidParams = !campId || !calendarId || Number.isNaN(cId) || Number.isNaN(calId);
+  const session = getCampSession();
+  const canEditStructure = !(session && session.camp_id === cId && session.role !== "coord");
+
+  const [calendar, setCalendar] = useState<Calendar | null>(null);
+  const [blocks, setBlocks] = useState<TimeBlock[]>([]);
+  const [classes, setClasses] = useState<CampClass[]>([]);
+  const [stations, setStations] = useState<Station[]>([]);
+  const [assignments, setAssignments] = useState<BlockAssignment[]>([]);
+  const [view, setView] = useState<ScheduleView>(() => parseInitialView(searchParams.get("view")));
+  const initialTargetId = searchParams.get("targetId");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [title, setTitle] = useState("");
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
+  const [description, setDescription] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [openBlockId, setOpenBlockId] = useState<number | null>(null);
+
+  const [editingBlockId, setEditingBlockId] = useState<number | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editStartsAt, setEditStartsAt] = useState("");
+  const [editEndsAt, setEditEndsAt] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+
+  const [shiftFromId, setShiftFromId] = useState("");
+  const [shiftMinutes, setShiftMinutes] = useState("10");
+
+  useEffect(() => {
+    if (isInvalidParams) return;
+
+    let cancelled = false;
+    Promise.all([
+      getCalendar(cId, calId),
+      listTimeBlocks(cId, calId),
+      listClasses(cId),
+      listStations(cId),
+      listBlockAssignments(cId, calId),
+    ])
+      .then(([calendarData, blocksData, classesData, stationsData, assignmentsData]) => {
+        if (cancelled) return;
+        setCalendar(calendarData);
+        setBlocks(blocksData);
+        setClasses(classesData);
+        setStations(stationsData);
+        setAssignments(assignmentsData);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load calendar");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    // Live polling every 5s so schedule shifts & rotations sync to phones automatically
+    const poll = window.setInterval(() => {
+      Promise.all([listTimeBlocks(cId, calId), listBlockAssignments(cId, calId)])
+        .then(([blocksData, assignmentsData]) => {
+          if (cancelled) return;
+          setBlocks(blocksData);
+          setAssignments(assignmentsData);
+        })
+        .catch(() => {
+          // Keep existing UI state on transient poll failure
+        });
+    }, 5000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(poll);
+    };
+  }, [cId, calId, isInvalidParams]);
+
+  async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFormError(null);
+
+    const startDate = new Date(startsAt);
+    const endDate = new Date(endsAt);
+    startDate.setSeconds(0, 0);
+    endDate.setSeconds(0, 0);
+    if (endDate <= startDate) {
+      setFormError("End time must be after start time.");
+      return;
+    }
+
+    try {
+      const created = await createTimeBlock(cId, calId, {
+        title,
+        starts_at: startDate.toISOString(),
+        ends_at: endDate.toISOString(),
+        description: description.trim() ? description.trim() : null,
+      });
+      setBlocks((prev) => [...prev, created]);
+      setTitle("");
+      setStartsAt("");
+      setEndsAt("");
+      setDescription("");
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to create time block");
+    }
+  }
+
+  function startEditing(block: TimeBlock) {
+    setFormError(null);
+    setEditingBlockId(block.id);
+    setEditTitle(block.title);
+    setEditStartsAt(toDatetimeLocalValue(block.starts_at));
+    setEditEndsAt(toDatetimeLocalValue(block.ends_at));
+    setEditDescription(block.description ?? "");
+  }
+
+  async function handleSaveEdit(e: SubmitEvent<HTMLFormElement>, blockId: number) {
+    e.preventDefault();
+    setFormError(null);
+
+    const startDate = new Date(editStartsAt);
+    const endDate = new Date(editEndsAt);
+    startDate.setSeconds(0, 0);
+    endDate.setSeconds(0, 0);
+    if (endDate <= startDate) {
+      setFormError("End time must be after start time.");
+      return;
+    }
+
+    try {
+      const updated = await updateTimeBlock(cId, calId, blockId, {
+        title: editTitle,
+        starts_at: startDate.toISOString(),
+        ends_at: endDate.toISOString(),
+        description: editDescription.trim() ? editDescription.trim() : null,
+      });
+      setBlocks((prev) => prev.map((b) => (b.id === blockId ? updated : b)));
+      setEditingBlockId(null);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to update time block");
+    }
+  }
+
+  async function handleShift(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFormError(null);
+
+    const delta = Number(shiftMinutes);
+    if (!Number.isInteger(delta) || delta === 0) {
+      setFormError("Shift minutes must be a non-zero whole number.");
+      return;
+    }
+    const targetBlock = blocks.find((b) => String(b.id) === shiftFromId);
+    if (!targetBlock) {
+      setFormError("Select a starting block to shift from.");
+      return;
+    }
+
+    const dayEnd = new Date(targetBlock.starts_at);
+    dayEnd.setHours(23, 59, 59, 999);
+
+    try {
+      const updated = await shiftTimeBlocks(
+        cId,
+        calId,
+        targetBlock.starts_at,
+        delta,
+        dayEnd.toISOString(),
+      );
+      setBlocks(updated);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to shift blocks");
+    }
+  }
+
+  async function handleDelete(blockId: number) {
+    setFormError(null);
+    try {
+      await deleteTimeBlock(cId, calId, blockId);
+      setBlocks((prev) => prev.filter((b) => b.id !== blockId));
+      setAssignments((prev) => prev.filter((a) => a.time_block_id !== blockId));
+      if (openBlockId === blockId) setOpenBlockId(null);
+      if (editingBlockId === blockId) setEditingBlockId(null);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to delete time block");
+    }
+  }
+
+  function handleUpsertAssignment(saved: BlockAssignment) {
+    setAssignments((prev) => {
+      const filtered = prev.filter(
+        (a) => !(a.time_block_id === saved.time_block_id && a.class_id === saved.class_id),
+      );
+      return [...filtered, saved];
+    });
+  }
+
+  function handleDeleteAssignment(blockId: number, classId: number) {
+    setAssignments((prev) =>
+      prev.filter((a) => !(a.time_block_id === blockId && a.class_id === classId)),
+    );
+  }
+
+  if (isInvalidParams) return <p>Invalid camp or calendar ID.</p>;
+  if (loading) return <p>Loading calendar...</p>;
+  if (error) return <p>Error: {error}</p>;
+  if (!calendar) return <p>Calendar not found.</p>;
+
+  const sortedBlocks = [...blocks].sort(
+    (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
+  );
+
+  return (
+    <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
+      <Link to={`/camps/${cId}`}>← Back to camp</Link>
+      <h1>{calendar.name}</h1>
+
+      <div style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", flexWrap: "wrap" }}>
+        {(
+          [
+            ["blocks", "Time Blocks"],
+            ["grid", "Time Grid"],
+            ["matrix", "Rotation Matrix"],
+            ["class", "By Class"],
+            ["station", "By Station"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setView(key)}
+            style={{ fontWeight: view === key ? "bold" : "normal" }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {view === "blocks" && (
+        <>
+          {canEditStructure && (
+            <section style={{ marginTop: "1.5rem" }}>
+              <h2>Add Time Block</h2>
+              <form
+                onSubmit={handleSubmit}
+                style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}
+              >
+                <input
+                  placeholder="Block title (e.g. Morning Worship)"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  required
+                />
+                <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                  <span>Start</span>
+                  <input
+                    type="datetime-local"
+                    aria-label="Start time"
+                    value={startsAt}
+                    onChange={(e) => setStartsAt(e.target.value)}
+                    required
+                  />
+                </label>
+                <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
+                  <span>End</span>
+                  <input
+                    type="datetime-local"
+                    aria-label="End time"
+                    value={endsAt}
+                    onChange={(e) => setEndsAt(e.target.value)}
+                    required
+                  />
+                </label>
+                <input
+                  placeholder="Description (optional)"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+                <button type="submit">Add Block</button>
+              </form>
+              {formError && <p style={{ color: "red" }}>{formError}</p>}
+            </section>
+          )}
+
+          {canEditStructure && sortedBlocks.length > 0 && (
+            <section style={{ marginTop: "1.5rem" }}>
+              <h2>Shift Following Blocks (Same Day)</h2>
+              <form
+                onSubmit={handleShift}
+                style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}
+              >
+                <select
+                  aria-label="Shift starting from block"
+                  value={shiftFromId}
+                  onChange={(e) => setShiftFromId(e.target.value)}
+                  required
+                >
+                  <option value="">Start from block...</option>
+                  {sortedBlocks.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.title} (
+                      {new Date(b.starts_at).toLocaleString([], {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      })}
+                      )
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="number"
+                  aria-label="Shift minutes"
+                  value={shiftMinutes}
+                  onChange={(e) => setShiftMinutes(e.target.value)}
+                  style={{ width: "5.5rem" }}
+                  required
+                />
+                <span>min</span>
+                <button type="submit">Shift</button>
+              </form>
+            </section>
+          )}
+
+          <section style={{ marginTop: "2rem" }}>
+            <h2>Time Blocks</h2>
+            {sortedBlocks.length === 0 ? (
+              <p>No time blocks yet.</p>
+            ) : (
+              <ul>
+                {sortedBlocks.map((block) => (
+                  <li key={block.id} style={{ marginBottom: "1rem" }}>
+                    {editingBlockId === block.id ? (
+                      <form
+                        onSubmit={(e) => handleSaveEdit(e, block.id)}
+                        style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}
+                      >
+                        <input
+                          aria-label="Edit title"
+                          value={editTitle}
+                          onChange={(e) => setEditTitle(e.target.value)}
+                          required
+                        />
+                        <input
+                          type="datetime-local"
+                          aria-label="Edit start time"
+                          value={editStartsAt}
+                          onChange={(e) => setEditStartsAt(e.target.value)}
+                          required
+                        />
+                        <input
+                          type="datetime-local"
+                          aria-label="Edit end time"
+                          value={editEndsAt}
+                          onChange={(e) => setEditEndsAt(e.target.value)}
+                          required
+                        />
+                        <input
+                          aria-label="Edit description"
+                          placeholder="Description (optional)"
+                          value={editDescription}
+                          onChange={(e) => setEditDescription(e.target.value)}
+                        />
+                        <button type="submit">Save</button>
+                        <button type="button" onClick={() => setEditingBlockId(null)}>
+                          Cancel
+                        </button>
+                      </form>
+                    ) : (
+                      <>
+                        <div
+                          style={{
+                            display: "flex",
+                            gap: "0.5rem",
+                            alignItems: "center",
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <strong>{block.title}</strong>
+                          <span>
+                            (
+                            {new Date(block.starts_at).toLocaleString([], {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            })}{" "}
+                            –{" "}
+                            {new Date(block.ends_at).toLocaleString([], {
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            })}
+                            )
+                          </span>
+                          {canEditStructure && (
+                            <button type="button" onClick={() => startEditing(block)}>
+                              Edit
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setOpenBlockId(openBlockId === block.id ? null : block.id)
+                            }
+                          >
+                            {openBlockId === block.id ? "Hide Resources" : "Resources"}
+                          </button>
+                          {canEditStructure && (
+                            <button type="button" onClick={() => handleDelete(block.id)}>
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                        {block.description && (
+                          <p style={{ margin: "0.25rem 0" }}>{block.description}</p>
+                        )}
+                      </>
+                    )}
+                    {openBlockId === block.id && (
+                      <BlockResources campId={cId} calendarId={calId} blockId={block.id} />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+
+      {view === "grid" && (
+        <TimeGridView
+          campId={cId}
+          calendarId={calId}
+          blocks={sortedBlocks}
+          classes={classes}
+          stations={stations}
+          assignments={assignments}
+        />
+      )}
+
+      {view === "matrix" && (
+        <RotationMatrix
+          campId={cId}
+          calendarId={calId}
+          blocks={sortedBlocks}
+          classes={classes}
+          stations={stations}
+          assignments={assignments}
+          onUpsert={handleUpsertAssignment}
+          onDelete={handleDeleteAssignment}
+        />
+      )}
+
+      {(view === "class" || view === "station") && (
+        <RoleScheduleView
+          mode={view}
+          initialTargetId={initialTargetId}
+          blocks={sortedBlocks}
+          classes={classes}
+          stations={stations}
+          assignments={assignments}
+        />
+      )}
+    </main>
+  );
+}

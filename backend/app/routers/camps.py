@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from datetime import datetime
@@ -19,6 +20,67 @@ def create_camps(camp: schemas.CampCreate, db : Session = Depends(get_db)):
     db.commit()
     db.refresh(db_camp)
     return db_camp
+
+@router.post("/join", response_model=schemas.CampJoinResponse)
+def join_camp(payload: schemas.CampJoinRequest, db: Session = Depends(get_db)):
+    camp = (
+        db.query(models.Camp)
+        .filter(
+            models.Camp.deleted_at.is_(None),
+            func.lower(models.Camp.join_code) == payload.join_code.lower(),
+        )
+        .first()
+    )
+    if camp is None:
+        raise HTTPException(status_code=404, detail="Invalid camp join code")
+
+    query = (
+        db.query(models.CampMembership, models.Leader, models.Team)
+        .join(models.Leader, models.CampMembership.leader_id == models.Leader.id)
+        .outerjoin(models.Team, models.CampMembership.team_id == models.Team.id)
+        .filter(
+            models.CampMembership.camp_id == camp.id,
+            func.lower(models.Leader.full_name) == payload.full_name.lower(),
+        )
+    )
+    if payload.team_name and payload.team_name.strip():
+        query = query.filter(
+            func.lower(models.Team.name) == payload.team_name.strip().lower()
+        )
+
+    matches = query.all()
+    if len(matches) == 0:
+        raise HTTPException(
+            status_code=404,
+            detail="No matching leader found in this camp roster (check name/team)",
+        )
+    if len(matches) > 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Multiple leaders share that name — please enter your team name",
+        )
+
+    membership, leader, team = matches[0]
+    first_calendar = (
+        db.query(models.Calendar)
+        .filter(models.Calendar.camp_id == camp.id)
+        .order_by(models.Calendar.id.asc())
+        .first()
+    )
+
+    return schemas.CampJoinResponse(
+        camp_id=camp.id,
+        camp_name=camp.name,
+        leader_id=leader.id,
+        leader_name=leader.full_name,
+        role=membership.role,
+        team_id=team.id if team else None,
+        team_name=team.name if team else None,
+        class_id=team.class_id if team else None,
+        station_id=team.station_id if team else None,
+        default_calendar_id=first_calendar.id if first_calendar else None,
+    )
+
 
 @router.get("/{camp_id}", response_model=schemas.CampResponse)
 def get_camp(camp_id: int, db : Session = Depends(get_db)):

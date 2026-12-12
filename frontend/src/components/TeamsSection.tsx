@@ -1,0 +1,140 @@
+import { useState, type SubmitEvent } from "react";
+import { createTeam, deleteTeam } from "../api/client";
+import type { CampClass, Station, Team } from "../types";
+
+interface Props {
+  campId: number;
+  classes: CampClass[];
+  stations: Station[];
+  teams: Team[];
+  onCreated: (team: Team) => void;
+  onDeleted: (teamId: number) => void;
+}
+
+export function TeamsSection({
+  campId,
+  classes,
+  stations,
+  teams,
+  onCreated,
+  onDeleted,
+}: Props) {
+  const [name, setName] = useState("");
+  const [assignment, setAssignment] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const classById = new Map(classes.map((c) => [c.id, c.name]));
+  const stationById = new Map(stations.map((s) => [s.id, s.name]));
+
+  function formatAssignment(team: Team): string {
+    if (team.class_id !== null) {
+      return `Class: ${classById.get(team.class_id) ?? `#${team.class_id}`}`;
+    }
+    if (team.station_id !== null) {
+      return `Station: ${stationById.get(team.station_id) ?? `#${team.station_id}`}`;
+    }
+    return "Unassigned";
+  }
+
+  async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+
+    const [kind, rawId] = assignment.split(":");
+    const targetId = Number(rawId);
+    if (!kind || Number.isNaN(targetId)) {
+      setError("Pick a class or station for this team.");
+      return;
+    }
+
+    try {
+      const created = await createTeam(campId, {
+        name,
+        class_id: kind === "class" ? targetId : null,
+        station_id: kind === "station" ? targetId : null,
+      });
+      onCreated(created);
+      setName("");
+      setAssignment("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create team");
+    }
+  }
+
+  async function handleDelete(teamId: number) {
+    setError(null);
+    try {
+      await deleteTeam(campId, teamId);
+      onDeleted(teamId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete team");
+    }
+  }
+
+  const hasTargets = classes.length > 0 || stations.length > 0;
+
+  return (
+    <section style={{ marginTop: "2rem" }}>
+      <h2>Teams</h2>
+      <form
+        onSubmit={handleSubmit}
+        style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}
+      >
+        <input
+          placeholder="Team name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          disabled={!hasTargets}
+          required
+        />
+        <select
+          value={assignment}
+          onChange={(e) => setAssignment(e.target.value)}
+          disabled={!hasTargets}
+          required
+        >
+          <option value="">Select class or station...</option>
+          {classes.length > 0 && (
+            <optgroup label="Classes">
+              {classes.map((cls) => (
+                <option key={`class:${cls.id}`} value={`class:${cls.id}`}>
+                  {cls.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {stations.length > 0 && (
+            <optgroup label="Stations">
+              {stations.map((station) => (
+                <option key={`station:${station.id}`} value={`station:${station.id}`}>
+                  {station.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+        <button type="submit" disabled={!hasTargets}>
+          Add Team
+        </button>
+      </form>
+      {!hasTargets && <p>Add at least one class or station before creating teams.</p>}
+      {error && <p style={{ color: "red" }}>{error}</p>}
+      {teams.length === 0 ? (
+        <p>No teams yet.</p>
+      ) : (
+        <ul>
+          {teams.map((team) => (
+            <li key={team.id} style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+              <span>
+                {team.name} ({formatAssignment(team)})
+              </span>
+              <button type="button" onClick={() => handleDelete(team.id)}>
+                Delete
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

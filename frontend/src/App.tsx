@@ -1,33 +1,29 @@
-import { useEffect, useState } from "react";
-import { listCamps } from "./api/client";
-import { CreateCampForm } from "./components/CreateCampForm";
-import type { Camp } from "./types";
+import { Routes, Route } from "react-router-dom";
+import { SessionBanner } from "./components/SessionBanner";
+import { HomePage } from "./pages/HomePage";
+import { CampDetailPage } from "./pages/CampDetailPage";
+import { CalendarPage } from "./pages/CalendarPage";
+import { PointsPage } from "./pages/PointsPage";
+import { LeaderboardPage } from "./pages/LeaderboardPage";
+import { JoinCampPage } from "./pages/JoinCampPage";
+import { TasksPage } from "./pages/TasksPage";
+import { AuthCallbackPage } from "./pages/AuthCallbackPage";
 
 function App() {
-  const [camps, setCamps] = useState<Camp[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    listCamps()
-      .then((data) => setCamps(data))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, []);
-
-  if (loading) return <p>Loading camps...</p>;
-  if (error) return <p>Error: {error}</p>;
-
   return (
-    <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
-      <h1>camp-it</h1>
-      <CreateCampForm onCreated={(newCamp) => setCamps([...camps, newCamp])} />
-      <ul>
-        {camps.map(camp => <li key={camp.id}>
-          {camp.name} ({camp.join_code}) - {camp.start_date} to {camp.end_date}
-        </li>)}
-      </ul>
-    </main>
+    <>
+      <SessionBanner />
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/join" element={<JoinCampPage />} />
+        <Route path="/auth/callback" element={<AuthCallbackPage />} />
+        <Route path="/camps/:campId" element={<CampDetailPage />} />
+        <Route path="/camps/:campId/calendars/:calendarId" element={<CalendarPage />} />
+        <Route path="/camps/:campId/points" element={<PointsPage />} />
+        <Route path="/camps/:campId/leaderboard" element={<LeaderboardPage />} />
+        <Route path="/camps/:campId/tasks" element={<TasksPage />} />
+      </Routes>
+    </>
   );
 }
 

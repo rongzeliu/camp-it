@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from typing import List
 from app import models, schemas
@@ -72,6 +73,19 @@ def delete_station(camp_id: int, station_id: int, db: Session = Depends(get_db))
     )
     if station is None:
         raise HTTPException(status_code=404, detail="Station not found")
-    db.delete(station)
-    db.commit()
+    try:
+        db.query(models.BlockAssignment).filter(
+            models.BlockAssignment.station_id == station_id
+        ).delete()
+        db.query(models.LeaderOverride).filter(
+            models.LeaderOverride.station_id == station_id
+        ).update({models.LeaderOverride.station_id: None})
+        db.delete(station)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Cannot delete station while teams still reference it",
+        )
     return {"message": "Station deleted"}

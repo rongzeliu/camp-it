@@ -1,3 +1,4 @@
+import { getCampSession } from "../session";
 import type {
   Camp,
   CampCreate,
@@ -21,18 +22,36 @@ import type {
   Resource,
   ResourceCreate,
   ResourceUpdate,
+  BlockAssignment,
+  CampMembership,
+  CampMembershipCreate,
+  CampMembershipUpdate,
+  PointEvent,
+  PointEventCreate,
+  LeaderboardEntry,
+  CampJoinRequest,
+  CampJoinResponse,
+  Task,
+  TaskCreate,
+  TaskUpdate,
+  DriveSyncResponse,
 } from "../types";
 
-const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+export const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 export async function apiFetch<T>(
     path: string,
     options?: RequestInit,
 ): Promise<T> {
+    const session = getCampSession();
+    const actorHeaders: Record<string, string> = session
+        ? { "X-Actor-Leader-Id": String(session.leader_id) }
+        : {};
     const res = await fetch(`${API_BASE}${path}`, {
         ...options,
         headers: {
             "Content-Type": "application/json",
+            ...actorHeaders,
             ...options?.headers,
         },
     });
@@ -74,6 +93,13 @@ export function deleteCamp(campId: number): Promise<{ message: string }> {
   });
 }
 
+export function joinCamp(data: CampJoinRequest): Promise<CampJoinResponse> {
+  return apiFetch<CampJoinResponse>("/camps/join", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
 // Leaders
 export function listLeaders(): Promise<Leader[]> {
   return apiFetch<Leader[]>("/leaders/");
@@ -89,6 +115,13 @@ export function createLeader(data: LeaderCreate): Promise<Leader> {
 // Calendars
 export function listCalendars(campId: number): Promise<Calendar[]> {
   return apiFetch<Calendar[]>(`/camps/${campId}/calendars/`);
+}
+
+export function getCalendar(
+  campId: number,
+  calendarId: number,
+): Promise<Calendar> {
+  return apiFetch<Calendar>(`/camps/${campId}/calendars/${calendarId}`);
 }
 
 export function createCalendar(
@@ -148,6 +181,26 @@ export function deleteTimeBlock(
   return apiFetch<{ message: string }>(
     `/camps/${campId}/calendars/${calendarId}/time_blocks/${blockId}`,
     { method: "DELETE" },
+  );
+}
+
+export function shiftTimeBlocks(
+  campId: number,
+  calendarId: number,
+  fromStartsAt: string,
+  deltaMinutes: number,
+  untilAt?: string,
+): Promise<TimeBlock[]> {
+  return apiFetch<TimeBlock[]>(
+    `/camps/${campId}/calendars/${calendarId}/time_blocks/shift`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        from_starts_at: fromStartsAt,
+        delta_minutes: deltaMinutes,
+        until_at: untilAt ?? null,
+      }),
+    },
   );
 }
 
@@ -305,5 +358,153 @@ export function deleteResource(
   return apiFetch<{ message: string }>(
     `/camps/${campId}/calendars/${calendarId}/time_blocks/${blockId}/resources/${resourceId}`,
     { method: "DELETE" },
+  );
+}
+
+// Block Assignments (Station Rotation)
+export function listBlockAssignments(
+  campId: number,
+  calendarId: number,
+): Promise<BlockAssignment[]> {
+  return apiFetch<BlockAssignment[]>(
+    `/camps/${campId}/calendars/${calendarId}/assignments/`,
+  );
+}
+
+export function upsertBlockAssignment(
+  campId: number,
+  calendarId: number,
+  blockId: number,
+  classId: number,
+  stationId: number,
+): Promise<BlockAssignment> {
+  return apiFetch<BlockAssignment>(
+    `/camps/${campId}/calendars/${calendarId}/assignments/${blockId}/classes/${classId}`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ station_id: stationId }),
+    },
+  );
+}
+
+export function deleteBlockAssignment(
+  campId: number,
+  calendarId: number,
+  blockId: number,
+  classId: number,
+): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(
+    `/camps/${campId}/calendars/${calendarId}/assignments/${blockId}/classes/${classId}`,
+    { method: "DELETE" },
+  );
+}
+
+// Camp Memberships (Roster)
+export function listMemberships(campId: number): Promise<CampMembership[]> {
+  return apiFetch<CampMembership[]>(`/camps/${campId}/memberships/`);
+}
+
+export function createMembership(
+  campId: number,
+  data: CampMembershipCreate,
+): Promise<CampMembership> {
+  return apiFetch<CampMembership>(`/camps/${campId}/memberships/`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function updateMembership(
+  campId: number,
+  leaderId: number,
+  data: CampMembershipUpdate,
+): Promise<CampMembership> {
+  return apiFetch<CampMembership>(`/camps/${campId}/memberships/${leaderId}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export function deleteMembership(
+  campId: number,
+  leaderId: number,
+): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(
+    `/camps/${campId}/memberships/${leaderId}`,
+    { method: "DELETE" },
+  );
+}
+
+// Points & Leaderboard
+export function listPointEvents(campId: number): Promise<PointEvent[]> {
+  return apiFetch<PointEvent[]>(`/camps/${campId}/points/`);
+}
+
+export function createPointEvent(
+  campId: number,
+  data: PointEventCreate,
+): Promise<PointEvent> {
+  return apiFetch<PointEvent>(`/camps/${campId}/points/`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function getLeaderboard(campId: number): Promise<LeaderboardEntry[]> {
+  return apiFetch<LeaderboardEntry[]>(`/camps/${campId}/points/leaderboard`);
+}
+
+// Tasks (CSJ & Coord only)
+export function listTasks(campId: number): Promise<Task[]> {
+  return apiFetch<Task[]>(`/camps/${campId}/tasks/`);
+}
+
+export function createTask(campId: number, data: TaskCreate): Promise<Task> {
+  return apiFetch<Task>(`/camps/${campId}/tasks/`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function updateTask(
+  campId: number,
+  taskId: number,
+  data: TaskUpdate,
+): Promise<Task> {
+  return apiFetch<Task>(`/camps/${campId}/tasks/${taskId}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export function deleteTask(
+  campId: number,
+  taskId: number,
+): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(`/camps/${campId}/tasks/${taskId}`, {
+    method: "DELETE",
+  });
+}
+
+// Google Drive Sync
+export function setCampDriveFolder(
+  campId: number,
+  driveFolder: string | null,
+): Promise<Camp> {
+  return apiFetch<Camp>(`/camps/${campId}/drive-folder`, {
+    method: "PUT",
+    body: JSON.stringify({ drive_folder: driveFolder }),
+  });
+}
+
+export function syncResourceToDrive(
+  campId: number,
+  calendarId: number,
+  blockId: number,
+  resourceId: number,
+): Promise<DriveSyncResponse> {
+  return apiFetch<DriveSyncResponse>(
+    `/camps/${campId}/calendars/${calendarId}/time_blocks/${blockId}/resources/${resourceId}/sync-drive`,
+    { method: "POST" },
   );
 }

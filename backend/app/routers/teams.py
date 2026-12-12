@@ -90,6 +90,9 @@ def delete_team(camp_id: int, team_id: int, db: Session = Depends(get_db)):
     )
     if team is None:
         raise HTTPException(status_code=404, detail="Team not found")
+    db.query(models.CampMembership).filter(
+        models.CampMembership.team_id == team_id
+    ).update({models.CampMembership.team_id: None})
     db.delete(team)
     db.commit()
     return {"message": "Team deleted"}

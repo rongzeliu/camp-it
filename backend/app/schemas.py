@@ -9,6 +9,7 @@ class CampResponse(BaseModel):
     join_code: str
     start_date: date
     end_date: date
+    drive_folder_id: str | None = None
     
     model_config = {"from_attributes": True}
     
@@ -115,6 +116,19 @@ class TimeBlockUpdate(BaseModel):
         if v is not None and not v.strip():
             raise ValueError("field must not be empty")
         return v.strip() if v else v
+
+
+class TimeBlockShift(BaseModel):
+    from_starts_at: datetime
+    until_at: datetime | None = None
+    delta_minutes: int
+
+    @field_validator("delta_minutes")
+    @classmethod
+    def must_be_nonzero(cls, v):
+        if v == 0:
+            raise ValueError("delta_minutes must be non-zero")
+        return v
 
 
 # Camp Class
@@ -251,3 +265,176 @@ class ResourceUpdate(BaseModel):
         if v is not None and not v.strip():
             raise ValueError("field must not be empty")
         return v.strip() if v else v
+
+
+# Block Assignment (Station Rotation)
+class BlockAssignmentResponse(BaseModel):
+    time_block_id: int
+    class_id: int
+    station_id: int
+
+    model_config = {"from_attributes": True}
+
+
+class BlockAssignmentUpsert(BaseModel):
+    station_id: int
+
+
+# Camp Membership (Roster)
+MembershipRole = Literal["leader", "csj", "coord"]
+
+
+class CampMembershipResponse(BaseModel):
+    camp_id: int
+    leader_id: int
+    leader_name: str
+    role: MembershipRole
+    team_id: int | None = None
+
+
+class CampMembershipCreate(BaseModel):
+    full_name: str
+    role: MembershipRole = "leader"
+    team_id: int | None = None
+
+    @field_validator("full_name")
+    @classmethod
+    def must_not_be_empty(cls, v):
+        if not v.strip():
+            raise ValueError("field must not be empty")
+        return v.strip()
+
+
+class CampMembershipUpdate(BaseModel):
+    role: MembershipRole | None = None
+    team_id: int | None = None
+
+
+# Points & Leaderboard
+class PointEventResponse(BaseModel):
+    id: int
+    class_id: int
+    class_name: str
+    awarded_by: int
+    awarded_by_name: str
+    time_block_id: int | None = None
+    amount: int
+    reason: str
+    created_at: datetime
+
+
+class PointEventCreate(BaseModel):
+    class_id: int
+    awarded_by: int
+    amount: int
+    reason: str
+    time_block_id: int | None = None
+
+    @field_validator("amount")
+    @classmethod
+    def must_be_nonzero(cls, v):
+        if v == 0:
+            raise ValueError("amount must be non-zero")
+        return v
+
+    @field_validator("reason")
+    @classmethod
+    def must_not_be_empty(cls, v):
+        if not v.strip():
+            raise ValueError("field must not be empty")
+        return v.strip()
+
+
+class LeaderboardEntry(BaseModel):
+    class_id: int
+    class_name: str
+    total_points: int
+
+
+# Join Camp
+class CampJoinRequest(BaseModel):
+    join_code: str
+    full_name: str
+    team_name: str | None = None
+
+    @field_validator("join_code", "full_name")
+    @classmethod
+    def must_not_be_empty(cls, v):
+        if not v.strip():
+            raise ValueError("field must not be empty")
+        return v.strip()
+
+
+class CampJoinResponse(BaseModel):
+    camp_id: int
+    camp_name: str
+    leader_id: int
+    leader_name: str
+    role: MembershipRole
+    team_id: int | None = None
+    team_name: str | None = None
+    class_id: int | None = None
+    station_id: int | None = None
+    default_calendar_id: int | None = None
+
+
+# Task (CSJ & Coord only)
+TaskStatus = Literal["todo", "in_progress", "done"]
+
+
+class TaskResponse(BaseModel):
+    id: int
+    camp_id: int
+    title: str
+    description: str | None = None
+    status: TaskStatus
+    due_date: date | None = None
+    assignee_leader_id: int | None = None
+    assignee_name: str | None = None
+    time_block_id: int | None = None
+    time_block_title: str | None = None
+    created_at: datetime
+
+
+class TaskCreate(BaseModel):
+    title: str
+    description: str | None = None
+    status: TaskStatus = "todo"
+    due_date: date | None = None
+    assignee_leader_id: int | None = None
+    time_block_id: int | None = None
+
+    @field_validator("title")
+    @classmethod
+    def must_not_be_empty(cls, v):
+        if not v.strip():
+            raise ValueError("field must not be empty")
+        return v.strip()
+
+
+class TaskUpdate(BaseModel):
+    title: str | None = None
+    description: str | None = None
+    status: TaskStatus | None = None
+    due_date: date | None = None
+    assignee_leader_id: int | None = None
+    time_block_id: int | None = None
+
+    @field_validator("title")
+    @classmethod
+    def must_not_be_empty(cls, v):
+        if v is not None and not v.strip():
+            raise ValueError("field must not be empty")
+        return v.strip() if v else v
+
+
+# Google Drive Sync
+class CampDriveFolderUpdate(BaseModel):
+    drive_folder: str | None = None
+
+
+class DriveSyncResponse(BaseModel):
+    synced: bool
+    folder_path: str
+    drive_file_id: str
+    drive_file_url: str
