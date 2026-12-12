@@ -10,6 +10,7 @@ import {
   listTimeBlocks,
   updateTask,
 } from "../api/client";
+import { CampNav } from "../components/CampNav";
 import { getCampSession } from "../session";
 import type { Camp, CampMembership, Task, TaskStatus, TimeBlock } from "../types";
 
@@ -143,7 +144,7 @@ export function TasksPage() {
 
   return (
     <main style={{ padding: "2rem", fontFamily: "system-ui", textAlign: "left" }}>
-      <Link to={`/camps/${id}`}>← Back to camp</Link>
+      <CampNav campId={id} />
       <h1>{camp.name} — Tasks (CSJ &amp; Coord)</h1>
 
       <section style={{ marginTop: "1.5rem" }}>

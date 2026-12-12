@@ -13,6 +13,16 @@ router = APIRouter(prefix="/camps", tags=["camps"])
 def list_camps(db : Session = Depends(get_db)):
     return db.query(models.Camp).filter(models.Camp.deleted_at == None).all()
 
+
+@router.get("/trash", response_model=List[schemas.CampResponse])
+def list_trashed_camps(db: Session = Depends(get_db)):
+    return (
+        db.query(models.Camp)
+        .filter(models.Camp.deleted_at.is_not(None))
+        .order_by(models.Camp.deleted_at.desc())
+        .all()
+    )
+
 @router.post("/", response_model=schemas.CampResponse)
 def create_camps(
     camp: schemas.CampCreate,
@@ -202,6 +212,21 @@ def clone_camp_structure(
             detail="Camp join code already exists or invalid dates",
         )
     return new_camp
+
+
+@router.post("/{camp_id}/restore", response_model=schemas.CampResponse)
+def restore_camp(camp_id: int, db: Session = Depends(get_db)):
+    camp = (
+        db.query(models.Camp)
+        .filter(models.Camp.id == camp_id, models.Camp.deleted_at.is_not(None))
+        .first()
+    )
+    if camp is None:
+        raise HTTPException(status_code=404, detail="Trashed camp not found")
+    camp.deleted_at = None
+    db.commit()
+    db.refresh(camp)
+    return camp
 
 
 @router.delete("/{camp_id}")

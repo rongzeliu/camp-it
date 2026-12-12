@@ -26,6 +26,7 @@ export function SessionBanner() {
 
   return (
     <div
+      className="no-print"
       style={{
         display: "flex",
         justifyContent: "space-between",

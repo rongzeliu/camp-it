@@ -313,6 +313,19 @@ class CampItApiTests(unittest.TestCase):
             finally:
                 request_json("DELETE", f"/camps/{cloned_id}")
         finally:
+            status, _ = request_json("DELETE", f"/camps/{camp_id}")
+            self.assertEqual(status, 200)
+
+            # Verify soft-delete shows in /camps/trash and /restore brings it back
+            status, trashed = request_json("GET", "/camps/trash")
+            self.assertEqual(status, 200)
+            self.assertTrue(any(c["id"] == camp_id for c in trashed))
+
+            status, restored = request_json("POST", f"/camps/{camp_id}/restore")
+            self.assertEqual(status, 200)
+            self.assertEqual(restored["id"], camp_id)
+
+            # Final cleanup back to trash
             request_json("DELETE", f"/camps/{camp_id}")
 
 

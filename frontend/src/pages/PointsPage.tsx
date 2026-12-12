@@ -1,5 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import {
   createPointEvent,
   getCamp,
@@ -10,6 +10,7 @@ import {
   listPointEvents,
   listTimeBlocks,
 } from "../api/client";
+import { CampNav } from "../components/CampNav";
 import { getCampSession } from "../session";
 import type {
   Camp,
@@ -120,10 +121,7 @@ export function PointsPage() {
 
   return (
     <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
-      <div style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
-        <Link to={`/camps/${id}`}>← Back to camp</Link>
-        <Link to={`/camps/${id}/leaderboard`}>Open Big-Screen Leaderboard ↗</Link>
-      </div>
+      <CampNav campId={id} />
       <h1>{camp.name} — Points</h1>
 
       <section style={{ marginTop: "1.5rem" }}>

@@ -96,6 +96,16 @@ export function deleteCamp(campId: number): Promise<{ message: string }> {
   });
 }
 
+export function listTrashedCamps(): Promise<Camp[]> {
+  return apiFetch<Camp[]>("/camps/trash");
+}
+
+export function restoreCamp(campId: number): Promise<Camp> {
+  return apiFetch<Camp>(`/camps/${campId}/restore`, {
+    method: "POST",
+  });
+}
+
 export function cloneCamp(campId: number, data: CampCreate): Promise<Camp> {
   return apiFetch<Camp>(`/camps/${campId}/clone`, {
     method: "POST",

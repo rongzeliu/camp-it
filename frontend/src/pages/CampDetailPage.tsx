@@ -1,5 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   cloneCamp,
   getCamp,
@@ -9,11 +9,11 @@ import {
   setCampDriveFolder,
 } from "../api/client";
 import { CalendarsSection } from "../components/CalendarsSection";
+import { CampNav } from "../components/CampNav";
 import { ClassesSection } from "../components/ClassesSection";
 import { RosterSection } from "../components/RosterSection";
 import { StationsSection } from "../components/StationsSection";
 import { TeamsSection } from "../components/TeamsSection";
-import { getCampSession } from "../session";
 import type { Camp, CampClass, Station, Team } from "../types";
 
 export function CampDetailPage() {
@@ -35,8 +35,6 @@ export function CampDetailPage() {
 
   const id = Number(campId);
   const isInvalidId = !campId || Number.isNaN(id);
-  const session = getCampSession();
-  const canViewTasks = !(session && session.camp_id === id && session.role === "leader");
 
   useEffect(() => {
     if (isInvalidId) return;
@@ -107,16 +105,11 @@ export function CampDetailPage() {
 
   return (
     <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
-      <Link to="/">← Back to camps</Link>
+      <CampNav campId={camp.id} />
       <h1>{camp.name}</h1>
       <p>Join code: {camp.join_code}</p>
       <p>
         {camp.start_date} to {camp.end_date}
-      </p>
-      <p style={{ display: "flex", gap: "1rem", flexWrap: "wrap" }}>
-        <Link to={`/camps/${camp.id}/points`}>Points &amp; Ledger</Link>
-        <Link to={`/camps/${camp.id}/leaderboard`}>Big-Screen Leaderboard</Link>
-        {canViewTasks && <Link to={`/camps/${camp.id}/tasks`}>Tasks (CSJ/Coord)</Link>}
       </p>
 
       <CalendarsSection campId={camp.id} />

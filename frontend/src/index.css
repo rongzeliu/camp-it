@@ -299,3 +299,31 @@ code {
 .leaderboard-delta-pill {
   animation: leaderboardDeltaFade 2.5s ease-out forwards;
 }
+
+@media print {
+  body,
+  #root,
+  main,
+  section {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+  }
+
+  .no-print,
+  form,
+  button,
+  nav {
+    display: none !important;
+  }
+
+  th,
+  td {
+    border: 1px solid #cbd5e1 !important;
+    color: #000000 !important;
+  }
+}

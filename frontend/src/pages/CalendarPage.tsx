@@ -1,5 +1,5 @@
 import { useEffect, useState, type SubmitEvent } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import {
   createTimeBlock,
   deleteTimeBlock,
@@ -15,6 +15,7 @@ import {
   updateTimeBlock,
 } from "../api/client";
 import { BlockResources } from "../components/BlockResources";
+import { CampNav } from "../components/CampNav";
 import { LeaderOverridesPanel } from "../components/LeaderOverridesPanel";
 import { RoleScheduleView } from "../components/RoleScheduleView";
 import { RotationMatrix } from "../components/RotationMatrix";
@@ -88,6 +89,12 @@ export function CalendarPage() {
 
   const [shiftFromId, setShiftFromId] = useState("");
   const [shiftMinutes, setShiftMinutes] = useState("10");
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const tick = window.setInterval(() => setNowMs(Date.now()), 30000);
+    return () => window.clearInterval(tick);
+  }, []);
 
   useEffect(() => {
     if (isInvalidParams) return;
@@ -321,12 +328,74 @@ export function CalendarPage() {
     (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
   );
 
+  const currentBlock = sortedBlocks.find((b) => {
+    const start = new Date(b.starts_at).getTime();
+    const end = new Date(b.ends_at).getTime();
+    return start <= nowMs && nowMs < end;
+  });
+  const nextBlock = sortedBlocks.find((b) => new Date(b.starts_at).getTime() > nowMs);
+
   return (
     <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
-      <Link to={`/camps/${cId}`}>← Back to camp</Link>
-      <h1>{calendar.name}</h1>
+      <CampNav campId={cId} calendarId={calId} />
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "0.5rem",
+        }}
+      >
+        <h1 style={{ margin: 0 }}>{calendar.name}</h1>
+        <button type="button" className="no-print" onClick={() => window.print()}>
+          Print Schedule
+        </button>
+      </div>
 
-      <div style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", flexWrap: "wrap" }}>
+      {(currentBlock || nextBlock) && (
+        <section
+          aria-label="Live schedule status"
+          style={{
+            display: "flex",
+            gap: "1.5rem",
+            flexWrap: "wrap",
+            alignItems: "center",
+            borderLeft: "4px solid var(--accent)",
+          }}
+        >
+          {currentBlock && (
+            <div>
+              <strong>NOW:</strong> {currentBlock.title}{" "}
+              <span style={{ color: "var(--text-muted)" }}>
+                (until{" "}
+                {new Date(currentBlock.ends_at).toLocaleTimeString([], {
+                  timeStyle: "short",
+                })}
+                )
+              </span>
+            </div>
+          )}
+          {nextBlock && (
+            <div>
+              <strong>UP NEXT:</strong> {nextBlock.title}{" "}
+              <span style={{ color: "var(--text-muted)" }}>
+                (
+                {new Date(nextBlock.starts_at).toLocaleString([], {
+                  dateStyle: "short",
+                  timeStyle: "short",
+                })}
+                )
+              </span>
+            </div>
+          )}
+        </section>
+      )}
+
+      <div
+        className="no-print"
+        style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", flexWrap: "wrap" }}
+      >
         {(
           [
             ["blocks", "Time Blocks"],
