@@ -4,12 +4,21 @@ import {
   createPointEvent,
   getCamp,
   getLeaderboard,
+  listCalendars,
   listClasses,
   listMemberships,
   listPointEvents,
+  listTimeBlocks,
 } from "../api/client";
 import { getCampSession } from "../session";
-import type { Camp, CampClass, CampMembership, LeaderboardEntry, PointEvent } from "../types";
+import type {
+  Camp,
+  CampClass,
+  CampMembership,
+  LeaderboardEntry,
+  PointEvent,
+  TimeBlock,
+} from "../types";
 
 export function PointsPage() {
   const { campId } = useParams();
@@ -19,6 +28,7 @@ export function PointsPage() {
   const [camp, setCamp] = useState<Camp | null>(null);
   const [classes, setClasses] = useState<CampClass[]>([]);
   const [memberships, setMemberships] = useState<CampMembership[]>([]);
+  const [timeBlocks, setTimeBlocks] = useState<TimeBlock[]>([]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [events, setEvents] = useState<PointEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,6 +39,7 @@ export function PointsPage() {
     const session = getCampSession();
     return session && session.camp_id === id ? String(session.leader_id) : "";
   });
+  const [timeBlockId, setTimeBlockId] = useState("");
   const [amount, setAmount] = useState("10");
   const [reason, setReason] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -43,14 +54,19 @@ export function PointsPage() {
       listMemberships(id),
       getLeaderboard(id),
       listPointEvents(id),
+      listCalendars(id),
     ])
-      .then(([campData, classData, memberData, boardData, eventData]) => {
+      .then(async ([campData, classData, memberData, boardData, eventData, calendars]) => {
+        const blockLists = await Promise.all(
+          calendars.map((cal) => listTimeBlocks(id, cal.id)),
+        );
         if (cancelled) return;
         setCamp(campData);
         setClasses(classData);
         setMemberships(memberData);
         setLeaderboard(boardData);
         setEvents(eventData);
+        setTimeBlocks(blockLists.flat());
         setError(null);
       })
       .catch((err) => {
@@ -80,12 +96,14 @@ export function PointsPage() {
       const created = await createPointEvent(id, {
         class_id: Number(classId),
         awarded_by: Number(awardedBy),
+        time_block_id: timeBlockId ? Number(timeBlockId) : null,
         amount: parsedAmount,
         reason,
       });
       const updatedBoard = await getLeaderboard(id);
       setEvents((prev) => [created, ...prev]);
       setLeaderboard(updatedBoard);
+      setTimeBlockId("");
       setAmount("10");
       setReason("");
     } catch (err) {
@@ -139,6 +157,19 @@ export function PointsPage() {
             {memberships.map((m) => (
               <option key={m.leader_id} value={m.leader_id}>
                 {m.leader_name} ({m.role})
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Activity or time block"
+            value={timeBlockId}
+            onChange={(e) => setTimeBlockId(e.target.value)}
+            disabled={!canAward}
+          >
+            <option value="">General (no block)</option>
+            {timeBlocks.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.title}
               </option>
             ))}
           </select>

@@ -285,6 +285,33 @@ class CampItApiTests(unittest.TestCase):
             status, board = request_json("GET", f"/camps/{camp_id}/points/leaderboard")
             self.assertEqual(status, 200)
             self.assertEqual(board[0]["total_points"], 15)
+            self.assertEqual(board[0]["breakdown"], [{"label": "General", "points": 15}])
+
+            # Clone camp structure (copies calendars, classes, stations, teams)
+            clone_code = f"CLONE-{uuid.uuid4().hex[:6].upper()}"
+            status, cloned = request_json(
+                "POST",
+                f"/camps/{camp_id}/clone",
+                {
+                    "name": "Cloned Camp",
+                    "join_code": clone_code,
+                    "start_date": "2028-08-01",
+                    "end_date": "2028-08-05",
+                },
+                headers=coord_headers,
+            )
+            self.assertEqual(status, 200)
+            cloned_id = cloned["id"]
+            try:
+                _, cloned_classes = request_json("GET", f"/camps/{cloned_id}/classes/")
+                _, cloned_stations = request_json("GET", f"/camps/{cloned_id}/stations/")
+                _, cloned_teams = request_json("GET", f"/camps/{cloned_id}/teams/")
+                self.assertEqual(len(cloned_classes), 1)
+                self.assertEqual(len(cloned_stations), 1)
+                self.assertEqual(len(cloned_teams), 1)
+                self.assertEqual(cloned_teams[0]["class_id"], cloned_classes[0]["id"])
+            finally:
+                request_json("DELETE", f"/camps/{cloned_id}")
         finally:
             request_json("DELETE", f"/camps/{camp_id}")
 

@@ -1,6 +1,5 @@
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app import models, schemas
 from app.dependencies import get_db, get_valid_camp
@@ -91,24 +90,55 @@ def create_point_event(
 
 @router.get("/leaderboard", response_model=List[schemas.LeaderboardEntry])
 def get_leaderboard(camp_id: int, db: Session = Depends(get_db)):
-    total_expr = func.coalesce(func.sum(models.PointEvent.amount), 0)
-    rows = (
-        db.query(
-            models.CampClass.id,
-            models.CampClass.name,
-            total_expr.label("total_points"),
-        )
-        .outerjoin(models.PointEvent, models.PointEvent.class_id == models.CampClass.id)
+    classes = (
+        db.query(models.CampClass)
         .filter(models.CampClass.camp_id == camp_id)
-        .group_by(models.CampClass.id, models.CampClass.name)
-        .order_by(total_expr.desc(), models.CampClass.name.asc())
+        .order_by(models.CampClass.name.asc())
         .all()
     )
-    return [
-        schemas.LeaderboardEntry(
-            class_id=class_id,
-            class_name=class_name,
-            total_points=int(total_points),
+    if not classes:
+        return []
+
+    events = (
+        db.query(
+            models.PointEvent.class_id,
+            models.PointEvent.amount,
+            models.PointEvent.time_block_id,
+            models.TimeBlock.title,
+            models.Station.name,
         )
-        for class_id, class_name, total_points in rows
+        .join(models.CampClass, models.PointEvent.class_id == models.CampClass.id)
+        .outerjoin(models.TimeBlock, models.PointEvent.time_block_id == models.TimeBlock.id)
+        .outerjoin(
+            models.BlockAssignment,
+            (models.BlockAssignment.time_block_id == models.PointEvent.time_block_id)
+            & (models.BlockAssignment.class_id == models.PointEvent.class_id),
+        )
+        .outerjoin(models.Station, models.BlockAssignment.station_id == models.Station.id)
+        .filter(models.CampClass.camp_id == camp_id)
+        .all()
+    )
+
+    totals: dict[int, int] = {c.id: 0 for c in classes}
+    buckets: dict[int, dict[str, int]] = {c.id: {} for c in classes}
+
+    for class_id, amount, _block_id, block_title, station_name in events:
+        totals[class_id] = totals.get(class_id, 0) + amount
+        label = station_name or block_title or "General"
+        buckets[class_id][label] = buckets[class_id].get(label, 0) + amount
+
+    entries = [
+        schemas.LeaderboardEntry(
+            class_id=c.id,
+            class_name=c.name,
+            total_points=totals[c.id],
+            breakdown=[
+                schemas.LeaderboardSegment(label=lbl, points=pts)
+                for lbl, pts in sorted(buckets[c.id].items(), key=lambda x: (-x[1], x[0]))
+                if pts > 0
+            ],
+        )
+        for c in classes
     ]
+    entries.sort(key=lambda e: (-e.total_points, e.class_name.lower()))
+    return entries

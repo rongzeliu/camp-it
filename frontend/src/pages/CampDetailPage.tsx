@@ -1,6 +1,7 @@
 import { useEffect, useState, type SubmitEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
+  cloneCamp,
   getCamp,
   listClasses,
   listStations,
@@ -17,6 +18,7 @@ import type { Camp, CampClass, Station, Team } from "../types";
 
 export function CampDetailPage() {
   const { campId } = useParams();
+  const navigate = useNavigate();
   const [camp, setCamp] = useState<Camp | null>(null);
   const [classes, setClasses] = useState<CampClass[]>([]);
   const [stations, setStations] = useState<Station[]>([]);
@@ -25,6 +27,11 @@ export function CampDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [driveInput, setDriveInput] = useState("");
   const [driveMessage, setDriveMessage] = useState<string | null>(null);
+  const [cloneName, setCloneName] = useState("");
+  const [cloneCode, setCloneCode] = useState("");
+  const [cloneStart, setCloneStart] = useState("");
+  const [cloneEnd, setCloneEnd] = useState("");
+  const [cloneError, setCloneError] = useState<string | null>(null);
 
   const id = Number(campId);
   const isInvalidId = !campId || Number.isNaN(id);
@@ -74,6 +81,27 @@ export function CampDetailPage() {
       setDriveMessage(updated.drive_folder_id ? "Drive folder saved." : "Drive folder cleared.");
     } catch (err) {
       setDriveMessage(err instanceof Error ? err.message : "Failed to save Drive folder");
+    }
+  }
+
+  async function handleCloneCamp(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!camp) return;
+    setCloneError(null);
+    try {
+      const created = await cloneCamp(camp.id, {
+        name: cloneName,
+        join_code: cloneCode,
+        start_date: cloneStart,
+        end_date: cloneEnd,
+      });
+      setCloneName("");
+      setCloneCode("");
+      setCloneStart("");
+      setCloneEnd("");
+      navigate(`/camps/${created.id}`);
+    } catch (err) {
+      setCloneError(err instanceof Error ? err.message : "Failed to clone camp");
     }
   }
 
@@ -145,6 +173,43 @@ export function CampDetailPage() {
           </p>
         )}
         {driveMessage && <p style={{ marginTop: "0.5rem" }}>{driveMessage}</p>}
+      </section>
+
+      <section style={{ marginTop: "2rem" }}>
+        <h2>Copy Camp Structure</h2>
+        <p style={{ marginBottom: "0.75rem" }}>
+          Create a new camp with all of this camp&apos;s calendars, classes, stations, and teams pre-copied.
+        </p>
+        <form onSubmit={handleCloneCamp} style={{ display: "flex", gap: "0.5rem" }}>
+          <input
+            placeholder="New camp name (e.g. Summer Camp 2028)"
+            value={cloneName}
+            onChange={(e) => setCloneName(e.target.value)}
+            required
+          />
+          <input
+            placeholder="New join code"
+            value={cloneCode}
+            onChange={(e) => setCloneCode(e.target.value)}
+            required
+          />
+          <input
+            type="date"
+            aria-label="New camp start date"
+            value={cloneStart}
+            onChange={(e) => setCloneStart(e.target.value)}
+            required
+          />
+          <input
+            type="date"
+            aria-label="New camp end date"
+            value={cloneEnd}
+            onChange={(e) => setCloneEnd(e.target.value)}
+            required
+          />
+          <button type="submit">Duplicate Camp</button>
+        </form>
+        {cloneError && <p style={{ color: "red", marginTop: "0.5rem" }}>{cloneError}</p>}
       </section>
     </main>
   );

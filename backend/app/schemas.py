@@ -26,6 +26,10 @@ class CampCreate(BaseModel):
             raise ValueError("field must not be empty")
         return v.strip()
 
+
+class CampCloneRequest(CampCreate):
+    pass
+
 class CampUpdate(BaseModel):
     name: str | None = None
     join_code: str | None = None
@@ -345,10 +349,16 @@ class PointEventCreate(BaseModel):
         return v.strip()
 
 
+class LeaderboardSegment(BaseModel):
+    label: str
+    points: int
+
+
 class LeaderboardEntry(BaseModel):
     class_id: int
     class_name: str
     total_points: int
+    breakdown: list[LeaderboardSegment] = []
 
 
 # Join Camp

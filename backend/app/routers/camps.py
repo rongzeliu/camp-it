@@ -125,6 +125,85 @@ def put_camps(camp_id: int, camp_update: schemas.CampUpdate, db: Session = Depen
         raise HTTPException(status_code = 409, detail = "Camp with join code that already exists")
     return camp
 
+@router.post("/{camp_id}/clone", response_model=schemas.CampResponse)
+def clone_camp_structure(
+    camp_id: int,
+    payload: schemas.CampCloneRequest,
+    actor_leader_id: int | None = Depends(get_actor_leader_id),
+    db: Session = Depends(get_db),
+):
+    source = (
+        db.query(models.Camp)
+        .filter(models.Camp.id == camp_id, models.Camp.deleted_at.is_(None))
+        .first()
+    )
+    if source is None:
+        raise HTTPException(status_code=404, detail="Source camp not found")
+
+    new_camp = models.Camp(
+        name=payload.name,
+        join_code=payload.join_code,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+    )
+    try:
+        db.add(new_camp)
+        db.flush()
+
+        for cal in db.query(models.Calendar).filter(models.Calendar.camp_id == source.id).all():
+            db.add(models.Calendar(camp_id=new_camp.id, name=cal.name))
+
+        class_map: dict[int, int] = {}
+        for cls in db.query(models.CampClass).filter(models.CampClass.camp_id == source.id).all():
+            cloned_cls = models.CampClass(camp_id=new_camp.id, name=cls.name)
+            db.add(cloned_cls)
+            db.flush()
+            class_map[cls.id] = cloned_cls.id
+
+        station_map: dict[int, int] = {}
+        for st in db.query(models.Station).filter(models.Station.camp_id == source.id).all():
+            cloned_st = models.Station(camp_id=new_camp.id, name=st.name)
+            db.add(cloned_st)
+            db.flush()
+            station_map[st.id] = cloned_st.id
+
+        for team in db.query(models.Team).filter(models.Team.camp_id == source.id).all():
+            db.add(
+                models.Team(
+                    camp_id=new_camp.id,
+                    name=team.name,
+                    class_id=class_map.get(team.class_id) if team.class_id else None,
+                    station_id=station_map.get(team.station_id) if team.station_id else None,
+                )
+            )
+
+        if actor_leader_id is not None:
+            leader_exists = (
+                db.query(models.Leader.id)
+                .filter(models.Leader.id == actor_leader_id)
+                .first()
+            )
+            if leader_exists is not None:
+                db.add(
+                    models.CampMembership(
+                        camp_id=new_camp.id,
+                        leader_id=actor_leader_id,
+                        role="coord",
+                        team_id=None,
+                    )
+                )
+
+        db.commit()
+        db.refresh(new_camp)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Camp join code already exists or invalid dates",
+        )
+    return new_camp
+
+
 @router.delete("/{camp_id}")
 def delete_camps(camp_id: int, db: Session = Depends(get_db)):
     camp = db.query(models.Camp).filter(models.Camp.id == camp_id).filter(models.Camp.deleted_at == None).first()

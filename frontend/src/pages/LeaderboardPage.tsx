@@ -10,23 +10,37 @@ export interface BarSegment {
   color: string;
 }
 
-const BAR_COLORS = [
+const SEGMENT_COLORS = [
   "#2563eb",
   "#16a34a",
   "#d97706",
   "#9333ea",
   "#dc2626",
   "#0891b2",
+  "#db2777",
+  "#4f46e5",
 ];
 
-// Structured for future stacked/split segments (e.g. station/activity breakdown)
-function getBarSegments(entry: LeaderboardEntry, index: number): BarSegment[] {
+function getBarSegments(
+  entry: LeaderboardEntry,
+  index: number,
+  showSplit: boolean,
+  colorByLabel: Map<string, string>,
+): BarSegment[] {
+  if (showSplit && entry.breakdown.length > 0) {
+    return entry.breakdown.map((seg) => ({
+      key: seg.label,
+      label: seg.label,
+      value: Math.max(0, seg.points),
+      color: colorByLabel.get(seg.label) ?? SEGMENT_COLORS[0],
+    }));
+  }
   return [
     {
       key: "total",
       label: "Total",
       value: Math.max(0, entry.total_points),
-      color: BAR_COLORS[index % BAR_COLORS.length],
+      color: SEGMENT_COLORS[index % SEGMENT_COLORS.length],
     },
   ];
 }
@@ -38,6 +52,7 @@ export function LeaderboardPage() {
 
   const [camp, setCamp] = useState<Camp | null>(null);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [showSplit, setShowSplit] = useState(true);
   const [deltas, setDeltas] = useState<Record<number, { diff: number; pulseId: number }>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +118,21 @@ export function LeaderboardPage() {
   if (error) return <p>Error: {error}</p>;
   if (!camp) return <p>Camp not found.</p>;
 
-  const maxPoints = Math.max(1, ...entries.map((e) => Math.max(0, e.total_points)));
+  const allLabels = Array.from(
+    new Set(entries.flatMap((e) => e.breakdown.map((b) => b.label))),
+  ).sort();
+  const colorByLabel = new Map(
+    allLabels.map((lbl, idx) => [lbl, SEGMENT_COLORS[idx % SEGMENT_COLORS.length]]),
+  );
+  const hasMultipleCategories = allLabels.length > 1;
+
+  const maxPoints = Math.max(
+    1,
+    ...entries.map((e) => {
+      const segSum = e.breakdown.reduce((acc, s) => acc + Math.max(0, s.points), 0);
+      return Math.max(0, e.total_points, showSplit ? segSum : 0);
+    }),
+  );
 
   return (
     <main
@@ -115,13 +144,55 @@ export function LeaderboardPage() {
         textAlign: "left",
       }}
     >
-      <div style={{ marginBottom: "1rem", fontSize: "0.9rem" }}>
+      <div
+        style={{
+          marginBottom: "1rem",
+          fontSize: "0.9rem",
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "0.5rem",
+        }}
+      >
         <Link to={`/camps/${id}/points`}>← Points Ledger</Link>
+        {hasMultipleCategories && (
+          <button type="button" onClick={() => setShowSplit((s) => !s)}>
+            {showSplit ? "Show Solid Totals" : "Show Station/Activity Split"}
+          </button>
+        )}
       </div>
       <h1 style={{ fontSize: "2.5rem", marginBottom: "0.25rem" }}>{camp.name}</h1>
-      <p style={{ fontSize: "1.05rem", color: "#555", marginTop: 0, marginBottom: "2rem" }}>
+      <p style={{ fontSize: "1.05rem", color: "#555", marginTop: 0, marginBottom: "1.5rem" }}>
         Live Leaderboard (auto-refreshes every 5s)
       </p>
+
+      {showSplit && hasMultipleCategories && (
+        <div
+          style={{
+            display: "flex",
+            gap: "1rem",
+            flexWrap: "wrap",
+            marginBottom: "1.5rem",
+            fontSize: "0.9rem",
+          }}
+        >
+          {allLabels.map((lbl) => (
+            <span key={lbl} style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+              <span
+                style={{
+                  width: "12px",
+                  height: "12px",
+                  borderRadius: "3px",
+                  backgroundColor: colorByLabel.get(lbl),
+                  display: "inline-block",
+                }}
+              />
+              {lbl}
+            </span>
+          ))}
+        </div>
+      )}
 
       {entries.length === 0 ? (
         <p style={{ fontSize: "1.25rem" }}>No classes yet.</p>
@@ -132,7 +203,7 @@ export function LeaderboardPage() {
           style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}
         >
           {entries.map((entry, idx) => {
-            const segments = getBarSegments(entry, idx);
+            const segments = getBarSegments(entry, idx, showSplit && hasMultipleCategories, colorByLabel);
             const change = deltas[entry.class_id];
 
             return (
@@ -189,6 +260,7 @@ export function LeaderboardPage() {
                           width: `${widthPct}%`,
                           height: "100%",
                           backgroundColor: seg.color,
+                          borderRight: segments.length > 1 ? "1px solid rgba(255,255,255,0.4)" : undefined,
                           transition: "width 650ms cubic-bezier(0.22, 1, 0.36, 1)",
                         }}
                       />

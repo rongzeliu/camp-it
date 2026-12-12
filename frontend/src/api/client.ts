@@ -96,6 +96,13 @@ export function deleteCamp(campId: number): Promise<{ message: string }> {
   });
 }
 
+export function cloneCamp(campId: number, data: CampCreate): Promise<Camp> {
+  return apiFetch<Camp>(`/camps/${campId}/clone`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
 export function joinCamp(data: CampJoinRequest): Promise<CampJoinResponse> {
   return apiFetch<CampJoinResponse>("/camps/join", {
     method: "POST",

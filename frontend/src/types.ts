@@ -194,10 +194,16 @@ export interface PointEventCreate {
   time_block_id?: number | null;
 }
 
+export interface LeaderboardSegment {
+  label: string;
+  points: number;
+}
+
 export interface LeaderboardEntry {
   class_id: number;
   class_name: string;
   total_points: number;
+  breakdown: LeaderboardSegment[];
 }
 
 // Join Camp
