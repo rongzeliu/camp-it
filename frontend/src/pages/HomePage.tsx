@@ -7,6 +7,7 @@ import {
   permanentlyDeleteCamp,
   restoreCamp,
 } from "../api/client";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { CreateCampForm } from "../components/CreateCampForm";
 import { HomeSkeleton } from "../components/PageSkeleton";
 import { formatDateRange } from "../dates";
@@ -18,6 +19,10 @@ export function HomePage() {
   const [camps, setCamps] = useState<Camp[]>([]);
   const [trashedCamps, setTrashedCamps] = useState<Camp[]>([]);
   const [showTrash, setShowTrash] = useState(false);
+  const [pendingAction, setPendingAction] = useState<
+    { kind: "trash" | "permanent"; camp: Camp } | null
+  >(null);
+  const [actionBusy, setActionBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -40,36 +45,45 @@ export function HomePage() {
     };
   }, []);
 
-  async function handleDelete(camp: Camp) {
-    setError(null);
-    try {
-      await deleteCamp(camp.id);
-      setCamps((prev) => prev.filter((c) => c.id !== camp.id));
-      setTrashedCamps((prev) => [camp, ...prev]);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete camp");
-    }
-  }
-
   async function handleRestore(campId: number) {
     setError(null);
     try {
       const restored = await restoreCamp(campId);
       setTrashedCamps((prev) => prev.filter((c) => c.id !== campId));
       setCamps((prev) => [...prev, restored]);
+      showToast("Camp restored");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to restore camp");
     }
   }
 
-  async function handlePermanentDelete(campId: number) {
+  async function handleConfirmAction() {
+    if (!pendingAction) return;
     setError(null);
+    setActionBusy(true);
     try {
-      await permanentlyDeleteCamp(campId);
-      setTrashedCamps((prev) => prev.filter((c) => c.id !== campId));
-      showToast("Camp deleted permanently");
+      if (pendingAction.kind === "trash") {
+        await deleteCamp(pendingAction.camp.id);
+        setCamps((prev) => prev.filter((c) => c.id !== pendingAction.camp.id));
+        setTrashedCamps((prev) => [pendingAction.camp, ...prev]);
+        showToast("Camp moved to trash");
+      } else {
+        await permanentlyDeleteCamp(pendingAction.camp.id);
+        setTrashedCamps((prev) => prev.filter((c) => c.id !== pendingAction.camp.id));
+        showToast("Camp deleted permanently");
+      }
+      setPendingAction(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to permanently delete camp");
+      setError(
+        err instanceof Error
+          ? err.message
+          : pendingAction.kind === "trash"
+            ? "Failed to move camp to trash"
+            : "Failed to permanently delete camp",
+      );
+      setPendingAction(null);
+    } finally {
+      setActionBusy(false);
     }
   }
 
@@ -118,7 +132,7 @@ export function HomePage() {
                     <button
                       type="button"
                       className="btn-compact btn-ghost"
-                      onClick={() => handleDelete(camp)}
+                      onClick={() => setPendingAction({ kind: "trash", camp })}
                     >
                       Move to Trash
                     </button>
@@ -165,7 +179,7 @@ export function HomePage() {
                           type="button"
                           className="btn-compact btn-ghost"
                           style={{ color: "var(--danger)" }}
-                          onClick={() => handlePermanentDelete(camp.id)}
+                          onClick={() => setPendingAction({ kind: "permanent", camp })}
                         >
                           Delete immediately
                         </button>
@@ -216,6 +230,27 @@ export function HomePage() {
           </section>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pendingAction !== null}
+        title={
+          pendingAction?.kind === "permanent"
+            ? `Permanently delete "${pendingAction.camp.name}"?`
+            : `Move "${pendingAction?.camp.name ?? ""}" to trash?`
+        }
+        description={
+          pendingAction?.kind === "permanent"
+            ? "This removes the camp and all of its schedules, rosters, points, and tasks. This cannot be undone."
+            : "You can restore this camp later from Recently Deleted."
+        }
+        confirmLabel={
+          pendingAction?.kind === "permanent" ? "Delete immediately" : "Move to Trash"
+        }
+        destructive={pendingAction?.kind === "permanent"}
+        busy={actionBusy}
+        onConfirm={handleConfirmAction}
+        onCancel={() => setPendingAction(null)}
+      />
     </main>
   );
 }

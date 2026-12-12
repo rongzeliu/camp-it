@@ -239,10 +239,39 @@ def permanently_delete_camp(camp_id: int, db: Session = Depends(get_db)):
     if camp is None:
         raise HTTPException(status_code=404, detail="Trashed camp not found")
 
+    calendar_ids = [
+        row[0]
+        for row in db.query(models.Calendar.id).filter(models.Calendar.camp_id == camp_id).all()
+    ]
     class_ids = [
         row[0]
         for row in db.query(models.CampClass.id).filter(models.CampClass.camp_id == camp_id).all()
     ]
+    time_block_ids = (
+        [
+            row[0]
+            for row in db.query(models.TimeBlock.id)
+            .filter(models.TimeBlock.calendar_id.in_(calendar_ids))
+            .all()
+        ]
+        if calendar_ids
+        else []
+    )
+
+    db.query(models.Task).filter(models.Task.camp_id == camp_id).delete(synchronize_session=False)
+    if time_block_ids:
+        db.query(models.LeaderOverride).filter(
+            models.LeaderOverride.time_block_id.in_(time_block_ids)
+        ).delete(synchronize_session=False)
+        db.query(models.Resource).filter(
+            models.Resource.time_block_id.in_(time_block_ids)
+        ).delete(synchronize_session=False)
+        db.query(models.BlockAssignment).filter(
+            models.BlockAssignment.time_block_id.in_(time_block_ids)
+        ).delete(synchronize_session=False)
+        db.query(models.PointEvent).filter(
+            models.PointEvent.time_block_id.in_(time_block_ids)
+        ).delete(synchronize_session=False)
     if class_ids:
         db.query(models.PointEvent).filter(models.PointEvent.class_id.in_(class_ids)).delete(
             synchronize_session=False
@@ -250,6 +279,24 @@ def permanently_delete_camp(camp_id: int, db: Session = Depends(get_db)):
         db.query(models.BlockAssignment).filter(
             models.BlockAssignment.class_id.in_(class_ids)
         ).delete(synchronize_session=False)
+    if calendar_ids:
+        db.query(models.TimeBlock).filter(models.TimeBlock.calendar_id.in_(calendar_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(models.Calendar).filter(models.Calendar.camp_id == camp_id).delete(
+            synchronize_session=False
+        )
+
+    db.query(models.CampMembership).filter(models.CampMembership.camp_id == camp_id).delete(
+        synchronize_session=False
+    )
+    db.query(models.Team).filter(models.Team.camp_id == camp_id).delete(synchronize_session=False)
+    db.query(models.CampClass).filter(models.CampClass.camp_id == camp_id).delete(
+        synchronize_session=False
+    )
+    db.query(models.Station).filter(models.Station.camp_id == camp_id).delete(
+        synchronize_session=False
+    )
 
     db.delete(camp)
     db.commit()
