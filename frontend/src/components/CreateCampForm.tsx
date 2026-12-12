@@ -36,13 +36,13 @@ export function CreateCampForm({ onCreated }: Props) {
   return (
     <form onSubmit={handleSubmit} className="form-stack">
       <input
-        placeholder="Camp name (e.g. Summer Camp 2026)"
+        placeholder="Camp name"
         value={name}
         onChange={(e) => setName(e.target.value)}
         required
       />
       <input
-        placeholder="Join code (e.g. PINE26)"
+        placeholder="Join code"
         value={joinCode}
         onChange={(e) => setJoinCode(e.target.value)}
         required

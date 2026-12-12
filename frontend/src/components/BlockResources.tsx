@@ -87,7 +87,7 @@ export function BlockResources({ campId, calendarId, blockId }: Props) {
           <option value="materials">Materials</option>
         </select>
         <input
-          placeholder="Label (e.g. Day 1 Deck)"
+          placeholder="Label"
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           required

@@ -62,7 +62,7 @@ export function ClassesSection({
       <h2>Classes</h2>
       <form onSubmit={handleSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
         <input
-          placeholder="Class name (e.g. Grade 1)"
+          placeholder="Class name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required

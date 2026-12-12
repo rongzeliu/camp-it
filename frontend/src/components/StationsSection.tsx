@@ -62,7 +62,7 @@ export function StationsSection({
       <h2>Stations</h2>
       <form onSubmit={handleSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
         <input
-          placeholder="Station name (e.g. Crafts)"
+          placeholder="Station name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required

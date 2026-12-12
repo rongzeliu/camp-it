@@ -430,7 +430,7 @@ export function CalendarPage() {
                 style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}
               >
                 <input
-                  placeholder="Block title (e.g. Morning Worship)"
+                  placeholder="Block title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   required

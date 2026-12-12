@@ -182,7 +182,7 @@ export function PointsPage() {
             required
           />
           <input
-            placeholder="Reason (e.g. Great teamwork at Crafts)"
+            placeholder="Reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             disabled={!canAward}

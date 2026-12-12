@@ -156,7 +156,7 @@ export function TasksPage() {
           style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}
         >
           <input
-            placeholder="Task title (e.g. Print Day 2 name tags)"
+            placeholder="Task title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required

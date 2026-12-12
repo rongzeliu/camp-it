@@ -65,7 +65,7 @@ export function CalendarsSection({ campId }: Props) {
       <h2>Calendars</h2>
       <form onSubmit={handleSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
         <input
-          placeholder="Calendar name (e.g. Training Week)"
+          placeholder="Calendar name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required

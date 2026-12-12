@@ -120,7 +120,7 @@ export function LeaderOverridesPanel({
             ))}
           </select>
           <input
-            placeholder="Note (e.g. Covering lunch break)"
+            placeholder="Note"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             disabled={!canCreate}

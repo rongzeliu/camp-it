@@ -268,7 +268,7 @@ export function CampDetailPage() {
           </p>
           <form onSubmit={handleCloneCamp} style={{ display: "flex", gap: "0.5rem" }}>
             <input
-              placeholder="New camp name (e.g. Summer Camp 2028)"
+              placeholder="New camp name"
               value={cloneName}
               onChange={(e) => setCloneName(e.target.value)}
               required
