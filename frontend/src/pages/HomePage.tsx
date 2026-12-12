@@ -90,7 +90,7 @@ export function HomePage() {
               <span className="badge-pill">{camps.length}</span>
             </div>
             {camps.length === 0 ? (
-              <p className="muted">No active camps yet. Start one on the right!</p>
+              <p className="muted">No active camps yet.</p>
             ) : (
               <ul>
                 {camps.map((camp) => (
