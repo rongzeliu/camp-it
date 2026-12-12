@@ -11,6 +11,7 @@ import {
   updateTask,
 } from "../api/client";
 import { CampNav } from "../components/CampNav";
+import { SubpageSkeleton } from "../components/PageSkeleton";
 import { formatDate } from "../dates";
 import { getCampSession } from "../session";
 import type { Camp, CampMembership, Task, TaskStatus, TimeBlock } from "../types";
@@ -136,7 +137,7 @@ export function TasksPage() {
       </main>
     );
   }
-  if (loading) return <main><p className="muted">Loading tasks...</p></main>;
+  if (loading) return <SubpageSkeleton />;
   if (error) return <main><p style={{ color: "var(--danger)" }}>Error: {error}</p></main>;
   if (!camp) return <main><p>Camp not found.</p></main>;
 

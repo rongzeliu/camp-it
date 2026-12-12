@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   deleteCamp,
   listCamps,
@@ -7,10 +7,12 @@ import {
   restoreCamp,
 } from "../api/client";
 import { CreateCampForm } from "../components/CreateCampForm";
+import { HomeSkeleton } from "../components/PageSkeleton";
 import { formatDateRange } from "../dates";
 import type { Camp } from "../types";
 
 export function HomePage() {
+  const navigate = useNavigate();
   const [camps, setCamps] = useState<Camp[]>([]);
   const [trashedCamps, setTrashedCamps] = useState<Camp[]>([]);
   const [showTrash, setShowTrash] = useState(false);
@@ -59,11 +61,7 @@ export function HomePage() {
   }
 
   if (loading) {
-    return (
-      <main>
-        <p className="muted">Loading camps...</p>
-      </main>
-    );
+    return <HomeSkeleton />;
   }
 
   return (
@@ -163,7 +161,7 @@ export function HomePage() {
             <p className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.85rem" }}>
               Set up dates and a join code for your leaders.
             </p>
-            <CreateCampForm onCreated={(newCamp) => setCamps((prev) => [...prev, newCamp])} />
+            <CreateCampForm onCreated={(newCamp) => navigate(`/camps/${newCamp.id}`)} />
           </section>
 
           <section>

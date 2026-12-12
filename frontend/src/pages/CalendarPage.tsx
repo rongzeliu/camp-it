@@ -16,6 +16,7 @@ import {
 } from "../api/client";
 import { BlockResources } from "../components/BlockResources";
 import { CampNav } from "../components/CampNav";
+import { SubpageSkeleton } from "../components/PageSkeleton";
 import { LeaderOverridesPanel } from "../components/LeaderOverridesPanel";
 import { RoleScheduleView } from "../components/RoleScheduleView";
 import { RotationMatrix } from "../components/RotationMatrix";
@@ -320,7 +321,7 @@ export function CalendarPage() {
   }
 
   if (isInvalidParams) return <main><p>Invalid camp or calendar ID.</p></main>;
-  if (loading) return <main><p className="muted">Loading calendar...</p></main>;
+  if (loading) return <SubpageSkeleton />;
   if (error) return <main><p style={{ color: "var(--danger)" }}>Error: {error}</p></main>;
   if (!calendar) return <main><p>Calendar not found.</p></main>;
 

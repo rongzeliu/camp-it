@@ -11,6 +11,7 @@ import {
   listTimeBlocks,
 } from "../api/client";
 import { CampNav } from "../components/CampNav";
+import { SubpageSkeleton } from "../components/PageSkeleton";
 import { getCampSession } from "../session";
 import type {
   Camp,
@@ -113,7 +114,7 @@ export function PointsPage() {
   }
 
   if (isInvalidId) return <p>Invalid camp ID.</p>;
-  if (loading) return <p>Loading points...</p>;
+  if (loading) return <SubpageSkeleton />;
   if (error) return <p>Error: {error}</p>;
   if (!camp) return <p>Camp not found.</p>;
 

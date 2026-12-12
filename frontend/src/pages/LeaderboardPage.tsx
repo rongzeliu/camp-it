@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getCamp, getLeaderboard } from "../api/client";
 import { CampNav } from "../components/CampNav";
+import { SubpageSkeleton } from "../components/PageSkeleton";
 import type { Camp, LeaderboardEntry } from "../types";
 
 const numFmt = new Intl.NumberFormat();
@@ -117,7 +118,7 @@ export function LeaderboardPage() {
   }, [id, isInvalidId]);
 
   if (isInvalidId) return <p>Invalid camp ID.</p>;
-  if (loading) return <p>Loading leaderboard...</p>;
+  if (loading) return <SubpageSkeleton />;
   if (error) return <p>Error: {error}</p>;
   if (!camp) return <p>Camp not found.</p>;
 

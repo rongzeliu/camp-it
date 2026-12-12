@@ -12,6 +12,7 @@ import {
 import { CalendarsSection } from "../components/CalendarsSection";
 import { CampNav } from "../components/CampNav";
 import { ClassesSection } from "../components/ClassesSection";
+import { CampDetailSkeleton } from "../components/PageSkeleton";
 import { RosterSection } from "../components/RosterSection";
 import { StationsSection } from "../components/StationsSection";
 import { TeamsSection } from "../components/TeamsSection";
@@ -72,7 +73,7 @@ export function CampDetailPage() {
   }, [id, isInvalidId]);
 
   if (isInvalidId) return <main><p>Invalid camp ID</p></main>;
-  if (loading) return <main><p className="muted">Loading camp...</p></main>;
+  if (loading) return <CampDetailSkeleton />;
   if (error) return <main><p style={{ color: "var(--danger)" }}>Error: {error}</p></main>;
   if (!camp) return <main><p>Camp not found</p></main>;
 

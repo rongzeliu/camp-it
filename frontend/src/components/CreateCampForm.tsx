@@ -11,11 +11,13 @@ export function CreateCampForm({ onCreated }: Props) {
   const [joinCode, setJoinCode] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    setSubmitting(true);
     try {
       const camp = await createCamp({
         name,
@@ -30,6 +32,8 @@ export function CreateCampForm({ onCreated }: Props) {
       setEndDate("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create camp");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -69,8 +73,8 @@ export function CreateCampForm({ onCreated }: Props) {
           />
         </label>
       </div>
-      <button type="submit" style={{ marginTop: "0.2rem" }}>
-        Create Camp
+      <button type="submit" disabled={submitting} style={{ marginTop: "0.2rem" }}>
+        {submitting ? "Creating..." : "Create Camp"}
       </button>
       {error && <p style={{ color: "var(--danger)", margin: 0 }}>{error}</p>}
     </form>
