@@ -11,6 +11,7 @@ import {
   updateTask,
 } from "../api/client";
 import { CampNav } from "../components/CampNav";
+import { formatDate } from "../dates";
 import { getCampSession } from "../session";
 import type { Camp, CampMembership, Task, TaskStatus, TimeBlock } from "../types";
 
@@ -245,7 +246,7 @@ export function TasksPage() {
                 >
                   {task.title}
                 </strong>
-                {task.due_date && <span className="muted">(Due {task.due_date})</span>}
+                {task.due_date && <span className="muted">(Due {formatDate(task.due_date)})</span>}
                 {task.time_block_title && (
                   <span className="badge-pill accent" style={{ fontSize: "0.82rem" }}>
                     {task.time_block_title}

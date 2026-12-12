@@ -5,6 +5,7 @@ import { RotationMatrix } from "../components/RotationMatrix";
 import { StationsSection } from "../components/StationsSection";
 import { TeamsSection } from "../components/TeamsSection";
 import { TimeGridView } from "../components/TimeGridView";
+import { formatDateRange } from "../dates";
 import type {
   BlockAssignment,
   CampClass,
@@ -36,7 +37,7 @@ function buildFixture(mode: FixtureMode): FixtureSet {
     return {
       campName: "Empty Camp",
       joinCode: "EMPTY",
-      dateRange: "2026-07-01 – 2026-07-05",
+      dateRange: formatDateRange("2026-07-01", "2026-07-05"),
       driveFolderId: null,
       classes: [],
       stations: [],
@@ -51,7 +52,7 @@ function buildFixture(mode: FixtureMode): FixtureSet {
     return {
       campName: "Solo Retreat",
       joinCode: "ONE1",
-      dateRange: "2026-07-10 – 2026-07-10",
+      dateRange: formatDateRange("2026-07-10", "2026-07-10"),
       driveFolderId: "1SingleFolderId",
       classes: [{ id: 1, camp_id: 1, name: "A" }],
       stations: [{ id: 1, camp_id: 1, name: "Craft" }],
@@ -127,7 +128,7 @@ function buildFixture(mode: FixtureMode): FixtureSet {
     return {
       campName: "Mega Summer Jamboree 2026",
       joinCode: "MEGA2026",
-      dateRange: "2026-07-01 – 2026-08-31",
+      dateRange: formatDateRange("2026-07-01", "2026-08-31"),
       driveFolderId: "1MegaCampDriveFolder2026",
       classes,
       stations,
@@ -143,7 +144,7 @@ function buildFixture(mode: FixtureMode): FixtureSet {
       campName:
         "Interregional Leadership & Wilderness Stewardship Symposium — Northwind Valley Expedition 2026",
       joinCode: "SUPERLONGUNBREAKABLEJOINCODE2026NORTHWINDVALLEY",
-      dateRange: "2026-07-01 – 2026-08-15",
+      dateRange: formatDateRange("2026-07-01", "2026-08-15"),
       driveFolderId:
         "1aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789_extremely_long_unbreakable_drive_folder_identifier_xyz",
       classes: [
@@ -242,7 +243,7 @@ function buildFixture(mode: FixtureMode): FixtureSet {
   return {
     campName: "Pinecone Summer Camp 2026",
     joinCode: "PINE26",
-    dateRange: "2026-07-12 – 2026-07-18",
+    dateRange: formatDateRange("2026-07-12", "2026-07-18"),
     driveFolderId: "1PineconeCamp2026",
     classes: [
       { id: 1, camp_id: 1, name: "Eagles (Grade 3)" },

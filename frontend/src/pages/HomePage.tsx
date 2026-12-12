@@ -7,6 +7,7 @@ import {
   restoreCamp,
 } from "../api/client";
 import { CreateCampForm } from "../components/CreateCampForm";
+import { formatDateRange } from "../dates";
 import type { Camp } from "../types";
 
 export function HomePage() {
@@ -100,9 +101,7 @@ export function HomePage() {
                       </Link>
                       <div className="camp-card-meta">
                         <code>{camp.join_code}</code>
-                        <span>
-                          {camp.start_date} – {camp.end_date}
-                        </span>
+                        <span>{formatDateRange(camp.start_date, camp.end_date)}</span>
                       </div>
                     </div>
                     <button

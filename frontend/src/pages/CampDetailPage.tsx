@@ -15,6 +15,7 @@ import { ClassesSection } from "../components/ClassesSection";
 import { RosterSection } from "../components/RosterSection";
 import { StationsSection } from "../components/StationsSection";
 import { TeamsSection } from "../components/TeamsSection";
+import { formatDateRange } from "../dates";
 import type { Camp, CampClass, Station, Team } from "../types";
 
 export function CampDetailPage() {
@@ -189,7 +190,7 @@ export function CampDetailPage() {
             <div className="camp-meta-row">
               <span className="badge-pill accent">Code: {camp.join_code}</span>
               <span className="badge-pill">
-                {camp.start_date} – {camp.end_date}
+                {formatDateRange(camp.start_date, camp.end_date)}
               </span>
             </div>
           </div>
