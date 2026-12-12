@@ -952,10 +952,10 @@ code {
 }
 
 .drp-month-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 2rem 1fr 2rem;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.25rem;
   margin-bottom: 0.2rem;
 }
 
@@ -990,7 +990,8 @@ code {
 }
 
 .drp-nav-mobile-next {
-  display: none;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .drp-grid {
@@ -1018,11 +1019,21 @@ code {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 2.35rem;
+  height: 2.25rem;
 }
 
 .drp-cell.drp-in-range {
   background: var(--accent-soft);
+}
+
+.drp-row > .drp-cell.drp-in-range:first-child {
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+
+.drp-row > .drp-cell.drp-in-range:last-child {
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
 }
 
 .drp-cell.drp-range-start::before,
@@ -1053,8 +1064,8 @@ code {
 .drp-day-btn {
   position: relative;
   z-index: 1;
-  width: 2.2rem;
-  height: 2.2rem;
+  width: 2.25rem;
+  height: 2.25rem;
   min-height: 0;
   padding: 0;
   border: 1px solid transparent;
@@ -1151,7 +1162,8 @@ code {
   }
 
   .drp-nav-mobile-next {
-    display: inline-flex;
+    visibility: visible;
+    pointer-events: auto;
   }
 }
 
