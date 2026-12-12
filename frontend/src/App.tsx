@@ -1,5 +1,6 @@
 import { Routes, Route } from "react-router-dom";
 import { AppHeader } from "./components/AppHeader";
+import { ToastHost } from "./components/ToastHost";
 import { BreakUiLab } from "./dev/BreakUiLab";
 import { HomePage } from "./pages/HomePage";
 import { CampDetailPage } from "./pages/CampDetailPage";
@@ -25,6 +26,7 @@ function App() {
         <Route path="/camps/:campId/tasks" element={<TasksPage />} />
         {import.meta.env.DEV && <Route path="/dev/break-ui" element={<BreakUiLab />} />}
       </Routes>
+      <ToastHost />
     </>
   );
 }

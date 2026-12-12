@@ -107,6 +107,12 @@ export function restoreCamp(campId: number): Promise<Camp> {
   });
 }
 
+export function permanentlyDeleteCamp(campId: number): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(`/camps/${campId}/permanent`, {
+    method: "DELETE",
+  });
+}
+
 export function cloneCamp(campId: number, data: CampCreate): Promise<Camp> {
   return apiFetch<Camp>(`/camps/${campId}/clone`, {
     method: "POST",

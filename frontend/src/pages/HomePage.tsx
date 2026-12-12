@@ -4,11 +4,13 @@ import {
   deleteCamp,
   listCamps,
   listTrashedCamps,
+  permanentlyDeleteCamp,
   restoreCamp,
 } from "../api/client";
 import { CreateCampForm } from "../components/CreateCampForm";
 import { HomeSkeleton } from "../components/PageSkeleton";
 import { formatDateRange } from "../dates";
+import { showToast } from "../toast";
 import type { Camp } from "../types";
 
 export function HomePage() {
@@ -57,6 +59,17 @@ export function HomePage() {
       setCamps((prev) => [...prev, restored]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to restore camp");
+    }
+  }
+
+  async function handlePermanentDelete(campId: number) {
+    setError(null);
+    try {
+      await permanentlyDeleteCamp(campId);
+      setTrashedCamps((prev) => prev.filter((c) => c.id !== campId));
+      showToast("Camp deleted permanently");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to permanently delete camp");
     }
   }
 
@@ -140,13 +153,23 @@ export function HomePage() {
                           </span>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        className="btn-compact"
-                        onClick={() => handleRestore(camp.id)}
-                      >
-                        Restore
-                      </button>
+                      <div className="row-actions">
+                        <button
+                          type="button"
+                          className="btn-compact"
+                          onClick={() => handleRestore(camp.id)}
+                        >
+                          Restore
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-compact btn-ghost"
+                          style={{ color: "var(--danger)" }}
+                          onClick={() => handlePermanentDelete(camp.id)}
+                        >
+                          Delete immediately
+                        </button>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -161,7 +184,12 @@ export function HomePage() {
             <p className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.85rem" }}>
               Set up dates and a join code for your leaders.
             </p>
-            <CreateCampForm onCreated={(newCamp) => navigate(`/camps/${newCamp.id}`)} />
+            <CreateCampForm
+              onCreated={(newCamp) => {
+                showToast("Camp created");
+                navigate(`/camps/${newCamp.id}`);
+              }}
+            />
           </section>
 
           <section>

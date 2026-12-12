@@ -229,6 +229,33 @@ def restore_camp(camp_id: int, db: Session = Depends(get_db)):
     return camp
 
 
+@router.delete("/{camp_id}/permanent")
+def permanently_delete_camp(camp_id: int, db: Session = Depends(get_db)):
+    camp = (
+        db.query(models.Camp)
+        .filter(models.Camp.id == camp_id, models.Camp.deleted_at.is_not(None))
+        .first()
+    )
+    if camp is None:
+        raise HTTPException(status_code=404, detail="Trashed camp not found")
+
+    class_ids = [
+        row[0]
+        for row in db.query(models.CampClass.id).filter(models.CampClass.camp_id == camp_id).all()
+    ]
+    if class_ids:
+        db.query(models.PointEvent).filter(models.PointEvent.class_id.in_(class_ids)).delete(
+            synchronize_session=False
+        )
+        db.query(models.BlockAssignment).filter(
+            models.BlockAssignment.class_id.in_(class_ids)
+        ).delete(synchronize_session=False)
+
+    db.delete(camp)
+    db.commit()
+    return {"message": "Camp permanently deleted"}
+
+
 @router.delete("/{camp_id}")
 def delete_camps(camp_id: int, db: Session = Depends(get_db)):
     camp = db.query(models.Camp).filter(models.Camp.id == camp_id).filter(models.Camp.deleted_at == None).first()
