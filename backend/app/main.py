@@ -76,15 +76,16 @@ if os.getenv("SERVE_FRONTEND", "").lower() == "true" and dist_dir.is_dir():
         path = request.url.path
         if (
             request.method == "GET"
-            and "text/html" in accept
             and not path.startswith(
                 ("/assets/", "/auth/google/", "/health", "/docs", "/openapi.json", "/redoc")
             )
         ):
-            candidate = dist_dir / path.lstrip("/")
-            if path != "/" and candidate.is_file():
-                return FileResponse(str(candidate))
-            return FileResponse(str(dist_dir / "index.html"))
+            if path != "/":
+                candidate = (dist_dir / path.lstrip("/")).resolve()
+                if candidate.is_relative_to(dist_dir.resolve()) and candidate.is_file():
+                    return FileResponse(str(candidate))
+            if "text/html" in accept:
+                return FileResponse(str(dist_dir / "index.html"))
         return await call_next(request)
 else:
     @app.get("/")
