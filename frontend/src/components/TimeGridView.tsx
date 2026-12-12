@@ -11,7 +11,7 @@ interface Props {
   assignments: BlockAssignment[];
 }
 
-const PX_PER_HOUR = 64;
+const PX_PER_HOUR = 96;
 
 function getLocalDayKey(iso: string): string {
   const d = new Date(iso);
@@ -78,23 +78,29 @@ export function TimeGridView({
     : [];
 
   return (
-    <section style={{ marginTop: "1.5rem", textAlign: "left" }}>
+    <section style={{ textAlign: "left" }}>
       <h2>Time Grid</h2>
-      <p style={{ fontSize: "0.9rem", color: "#666", marginBottom: "0.75rem" }}>
+      <p className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.75rem" }}>
         Click any block to inspect its details, rotations, and resources.
       </p>
-      <div style={{ overflowX: "auto" }}>
-        <div style={{ display: "flex", minWidth: `${days.length * 14 + 5}rem` }}>
-          <div style={{ width: "4.5rem", flexShrink: 0, paddingTop: "2.25rem" }}>
+      <div style={{ overflowX: "auto", paddingBottom: "1rem" }}>
+        <div
+          style={{
+            display: "flex",
+            minWidth: days.length > 1 ? `${days.length * 13 + 4.5}rem` : "100%",
+          }}
+        >
+          <div style={{ width: "3.75rem", flexShrink: 0, paddingTop: "2.25rem" }}>
             <div style={{ position: "relative", height: `${gridHeight}px` }}>
               {Array.from({ length: totalHours + 1 }, (_, i) => (
                 <div
                   key={minHour + i}
+                  className="muted"
                   style={{
                     position: "absolute",
                     top: `${i * PX_PER_HOUR - 8}px`,
-                    fontSize: "0.75rem",
-                    color: "#666",
+                    fontSize: "0.74rem",
+                    whiteSpace: "nowrap",
                   }}
                 >
                   {formatHourLabel(minHour + i)}
@@ -115,16 +121,18 @@ export function TimeGridView({
                 key={dayKey}
                 style={{
                   flex: 1,
-                  minWidth: "13rem",
-                  borderLeft: "1px solid #ddd",
+                  minWidth: days.length > 1 ? "12rem" : 0,
+                  borderLeft: "1px solid var(--border)",
                 }}
               >
                 <div
                   style={{
                     height: "2.25rem",
                     padding: "0.4rem 0.5rem",
-                    fontWeight: 600,
-                    borderBottom: "2px solid #ccc",
+                    fontWeight: 700,
+                    fontFamily: "var(--display)",
+                    color: "var(--text-h)",
+                    borderBottom: "2px solid var(--border-strong)",
                     boxSizing: "border-box",
                   }}
                 >
@@ -140,7 +148,7 @@ export function TimeGridView({
                         left: 0,
                         right: 0,
                         height: `${PX_PER_HOUR}px`,
-                        borderBottom: "1px dashed #eee",
+                        borderBottom: "1px dashed var(--border)",
                         boxSizing: "border-box",
                       }}
                     />
@@ -155,7 +163,8 @@ export function TimeGridView({
                       Math.round((end.getTime() - start.getTime()) / 60000),
                     );
                     const topPx = (startMin / 60) * PX_PER_HOUR;
-                    const heightPx = Math.max(32, (durationMin / 60) * PX_PER_HOUR - 2);
+                    const heightPx = Math.max(20, (durationMin / 60) * PX_PER_HOUR - 2);
+                    const isCompact = heightPx < 40;
                     const count = assignmentCounts.get(block.id) ?? 0;
                     const isSelected = block.id === selectedBlockId;
 
@@ -164,29 +173,56 @@ export function TimeGridView({
                         key={block.id}
                         type="button"
                         onClick={() => setSelectedBlockId(isSelected ? null : block.id)}
+                        title={`${block.title} (${start.toLocaleTimeString([], { timeStyle: "short" })} – ${end.toLocaleTimeString([], { timeStyle: "short" })})`}
                         style={{
                           position: "absolute",
                           top: `${topPx}px`,
                           left: "4px",
                           right: "4px",
                           height: `${heightPx}px`,
-                          backgroundColor: isSelected ? "#bfdbfe" : "#dbeafe",
-                          border: isSelected ? "2px solid #1d4ed8" : "1px solid #3b82f6",
-                          borderRadius: "6px",
-                          padding: "0.25rem 0.45rem",
+                          minHeight: 0,
+                          backgroundColor: "var(--accent-soft)",
+                          border: isSelected ? "2px solid var(--accent)" : "1px solid var(--accent)",
+                          borderRadius: "8px",
+                          padding: isCompact ? "0.1rem 0.4rem" : "0.25rem 0.5rem",
                           boxSizing: "border-box",
                           overflow: "hidden",
-                          color: "#1e3a8a",
-                          fontSize: "0.85rem",
+                          color: "var(--text-h)",
+                          fontSize: "0.82rem",
                           textAlign: "left",
                           cursor: "pointer",
+                          display: "flex",
+                          flexDirection: isCompact ? "row" : "column",
+                          alignItems: isCompact ? "center" : "stretch",
+                          gap: isCompact ? "0.4rem" : "0.1rem",
                         }}
                       >
-                        <div style={{ fontWeight: 600, lineHeight: 1.2 }}>{block.title}</div>
-                        <div style={{ fontSize: "0.75rem", opacity: 0.85 }}>
+                        <div
+                          style={{
+                            fontWeight: 700,
+                            lineHeight: 1.2,
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            minWidth: 0,
+                            flex: isCompact ? "1 1 auto" : "0 0 auto",
+                          }}
+                        >
+                          {block.title}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: "0.72rem",
+                            color: "var(--text-muted)",
+                            whiteSpace: "nowrap",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            flexShrink: isCompact ? 0 : 1,
+                          }}
+                        >
                           {start.toLocaleTimeString([], { timeStyle: "short" })} –{" "}
                           {end.toLocaleTimeString([], { timeStyle: "short" })}
-                          {count > 0 ? ` · ${count} assigned` : ""}
+                          {!isCompact && count > 0 ? ` · ${count} assigned` : ""}
                         </div>
                       </button>
                     );

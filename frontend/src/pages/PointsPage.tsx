@@ -120,11 +120,12 @@ export function PointsPage() {
   const canAward = classes.length > 0 && memberships.length > 0;
 
   return (
-    <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
+    <main>
       <CampNav campId={id} />
+      <p className="eyebrow">Points &amp; Ledger</p>
       <h1>{camp.name} — Points</h1>
 
-      <section style={{ marginTop: "1.5rem" }}>
+      <section>
         <h2>Award or Adjust Points</h2>
         <form
           onSubmit={handleSubmit}
@@ -221,7 +222,7 @@ export function PointsPage() {
             {events.map((ev) => (
               <li key={ev.id} style={{ marginBottom: "0.4rem" }}>
                 <strong>{ev.class_name}</strong>{" "}
-                <span style={{ color: ev.amount > 0 ? "green" : "crimson", fontWeight: "bold" }}>
+                <span style={{ color: ev.amount > 0 ? "var(--success)" : "var(--danger)", fontWeight: 700 }}>
                   {ev.amount > 0 ? `+${ev.amount}` : ev.amount}
                 </span>{" "}
                 — {ev.reason} (by {ev.awarded_by_name},{" "}

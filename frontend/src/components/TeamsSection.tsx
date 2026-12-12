@@ -74,7 +74,7 @@ export function TeamsSection({
   const hasTargets = classes.length > 0 || stations.length > 0;
 
   return (
-    <section style={{ marginTop: "2rem" }}>
+    <section>
       <h2>Teams</h2>
       <form
         onSubmit={handleSubmit}
@@ -117,20 +117,23 @@ export function TeamsSection({
           Add Team
         </button>
       </form>
-      {!hasTargets && <p>Add at least one class or station before creating teams.</p>}
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      {!hasTargets && <p className="muted">Add at least one class or station before creating teams.</p>}
+      {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
       {teams.length === 0 ? (
-        <p>No teams yet.</p>
+        <p className="muted">No teams yet.</p>
       ) : (
         <ul>
           {teams.map((team) => (
-            <li key={team.id} style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-              <span>
-                {team.name} ({formatAssignment(team)})
+            <li key={team.id} className="list-row">
+              <span className="list-row-main">
+                <strong>{team.name}</strong>{" "}
+                <span className="muted">({formatAssignment(team)})</span>
               </span>
-              <button type="button" onClick={() => handleDelete(team.id)}>
-                Delete
-              </button>
+              <div className="row-actions">
+                <button type="button" className="btn-compact btn-ghost" onClick={() => handleDelete(team.id)}>
+                  Delete
+                </button>
+              </div>
             </li>
           ))}
         </ul>

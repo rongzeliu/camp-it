@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { getCamp, getLeaderboard } from "../api/client";
+import { CampNav } from "../components/CampNav";
 import type { Camp, LeaderboardEntry } from "../types";
+
+const numFmt = new Intl.NumberFormat();
 
 export interface BarSegment {
   key: string;
@@ -135,143 +138,144 @@ export function LeaderboardPage() {
   );
 
   return (
-    <main
-      style={{
-        padding: "3rem 2rem",
-        fontFamily: "system-ui",
-        maxWidth: "56rem",
-        margin: "0 auto",
-        textAlign: "left",
-      }}
-    >
+    <main>
+      <CampNav campId={id} />
       <div
         style={{
-          marginBottom: "1rem",
-          fontSize: "0.9rem",
           display: "flex",
           justifyContent: "space-between",
-          alignItems: "center",
+          alignItems: "flex-end",
           flexWrap: "wrap",
-          gap: "0.5rem",
+          gap: "0.75rem",
+          marginBottom: "1.25rem",
         }}
       >
-        <Link to={`/camps/${id}/points`}>← Points Ledger</Link>
+        <div style={{ minWidth: 0 }}>
+          <p className="eyebrow">Live Standings</p>
+          <h1 style={{ margin: 0, overflowWrap: "anywhere" }}>{camp.name}</h1>
+          <p className="muted" style={{ fontSize: "0.95rem", marginTop: "0.25rem" }}>
+            Live Leaderboard · auto-refreshes every 5s
+          </p>
+        </div>
         {hasMultipleCategories && (
-          <button type="button" onClick={() => setShowSplit((s) => !s)}>
+          <button type="button" className="btn-compact" onClick={() => setShowSplit((s) => !s)}>
             {showSplit ? "Show Solid Totals" : "Show Station/Activity Split"}
           </button>
         )}
       </div>
-      <h1 style={{ fontSize: "2.5rem", marginBottom: "0.25rem" }}>{camp.name}</h1>
-      <p style={{ fontSize: "1.05rem", color: "#555", marginTop: 0, marginBottom: "1.5rem" }}>
-        Live Leaderboard (auto-refreshes every 5s)
-      </p>
 
-      {showSplit && hasMultipleCategories && (
-        <div
-          style={{
-            display: "flex",
-            gap: "1rem",
-            flexWrap: "wrap",
-            marginBottom: "1.5rem",
-            fontSize: "0.9rem",
-          }}
-        >
-          {allLabels.map((lbl) => (
-            <span key={lbl} style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
-              <span
-                style={{
-                  width: "12px",
-                  height: "12px",
-                  borderRadius: "3px",
-                  backgroundColor: colorByLabel.get(lbl),
-                  display: "inline-block",
-                }}
-              />
-              {lbl}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {entries.length === 0 ? (
-        <p style={{ fontSize: "1.25rem" }}>No classes yet.</p>
-      ) : (
-        <div
-          role="img"
-          aria-label="Class points leaderboard bar chart"
-          style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}
-        >
-          {entries.map((entry, idx) => {
-            const segments = getBarSegments(entry, idx, showSplit && hasMultipleCategories, colorByLabel);
-            const change = deltas[entry.class_id];
-
-            return (
-              <div key={entry.class_id}>
-                <div
+      <section>
+        {showSplit && hasMultipleCategories && (
+          <div
+            style={{
+              display: "flex",
+              gap: "1rem",
+              flexWrap: "wrap",
+              marginBottom: "1.25rem",
+              fontSize: "0.9rem",
+            }}
+          >
+            {allLabels.map((lbl) => (
+              <span key={lbl} style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                <span
                   style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "baseline",
-                    marginBottom: "0.4rem",
-                    fontSize: "1.25rem",
+                    width: "12px",
+                    height: "12px",
+                    borderRadius: "3px",
+                    backgroundColor: colorByLabel.get(lbl),
+                    display: "inline-block",
+                    flexShrink: 0,
                   }}
-                >
-                  <span>
-                    <strong>#{idx + 1}</strong> {entry.class_name}
-                  </span>
-                  <span style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-                    {change && (
-                      <span
-                        key={change.pulseId}
-                        className="leaderboard-delta-pill"
-                        style={{
-                          fontSize: "0.95rem",
-                          fontWeight: 600,
-                          color: change.diff > 0 ? "#15803d" : "#b91c1c",
-                        }}
-                      >
-                        {change.diff > 0 ? `+${change.diff}` : change.diff}
-                      </span>
-                    )}
-                    <strong>{entry.total_points} pts</strong>
-                  </span>
-                </div>
+                />
+                {lbl}
+              </span>
+            ))}
+          </div>
+        )}
 
-                <div
-                  key={change ? `bar-${change.pulseId}` : "bar-static"}
-                  className={change ? "leaderboard-bar-changed" : undefined}
-                  style={{
-                    width: "100%",
-                    height: "2.25rem",
-                    backgroundColor: "rgba(128, 128, 128, 0.15)",
-                    borderRadius: "8px",
-                    overflow: "hidden",
-                    display: "flex",
-                  }}
-                >
-                  {segments.map((seg) => {
-                    const widthPct = (seg.value / maxPoints) * 100;
-                    return (
-                      <div
-                        key={seg.key}
-                        title={`${seg.label}: ${seg.value} pts`}
-                        style={{
-                          width: `${widthPct}%`,
-                          height: "100%",
-                          backgroundColor: seg.color,
-                          borderRight: segments.length > 1 ? "1px solid rgba(255,255,255,0.4)" : undefined,
-                          transition: "width 650ms cubic-bezier(0.22, 1, 0.36, 1)",
-                        }}
-                      />
-                    );
-                  })}
+        {entries.length === 0 ? (
+          <p className="muted">No classes yet.</p>
+        ) : (
+          <div
+            role="img"
+            aria-label="Class points leaderboard bar chart"
+            style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}
+          >
+            {entries.map((entry, idx) => {
+              const segments = getBarSegments(entry, idx, showSplit && hasMultipleCategories, colorByLabel);
+              const change = deltas[entry.class_id];
+
+              return (
+                <div key={entry.class_id}>
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "baseline",
+                      gap: "0.75rem",
+                      flexWrap: "wrap",
+                      marginBottom: "0.4rem",
+                      fontSize: "1.1rem",
+                    }}
+                  >
+                    <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                      <strong>#{idx + 1}</strong> {entry.class_name}
+                    </span>
+                    <span style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
+                      {change && (
+                        <span
+                          key={change.pulseId}
+                          className="leaderboard-delta-pill"
+                          style={{
+                            fontSize: "0.92rem",
+                            fontWeight: 700,
+                            color: change.diff > 0 ? "var(--success)" : "var(--danger)",
+                          }}
+                        >
+                          {change.diff > 0 ? `+${numFmt.format(change.diff)}` : numFmt.format(change.diff)}
+                        </span>
+                      )}
+                      <strong>
+                        {numFmt.format(entry.total_points)} {Math.abs(entry.total_points) === 1 ? "pt" : "pts"}
+                      </strong>
+                    </span>
+                  </div>
+
+                  <div
+                    key={change ? `bar-${change.pulseId}` : "bar-static"}
+                    className={change ? "leaderboard-bar-changed" : undefined}
+                    style={{
+                      width: "100%",
+                      height: "2.15rem",
+                      backgroundColor: "var(--surface-muted)",
+                      borderRadius: "10px",
+                      overflow: "hidden",
+                      display: "flex",
+                    }}
+                  >
+                    {segments.map((seg) => {
+                      const widthPct = (seg.value / maxPoints) * 100;
+                      return (
+                        <div
+                          key={seg.key}
+                          title={`${seg.label}: ${numFmt.format(seg.value)} pts`}
+                          style={{
+                            width: `${widthPct}%`,
+                            height: "100%",
+                            backgroundColor: seg.color,
+                            borderRight: segments.length > 1 ? "1px solid rgba(255,255,255,0.4)" : undefined,
+                            transition: "width 650ms cubic-bezier(0.22, 1, 0.36, 1)",
+                          }}
+                        />
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+              );
+            })}
+          </div>
+        )}
+      </section>
     </main>
   );
 }

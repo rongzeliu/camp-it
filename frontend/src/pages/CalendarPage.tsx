@@ -319,10 +319,10 @@ export function CalendarPage() {
     );
   }
 
-  if (isInvalidParams) return <p>Invalid camp or calendar ID.</p>;
-  if (loading) return <p>Loading calendar...</p>;
-  if (error) return <p>Error: {error}</p>;
-  if (!calendar) return <p>Calendar not found.</p>;
+  if (isInvalidParams) return <main><p>Invalid camp or calendar ID.</p></main>;
+  if (loading) return <main><p className="muted">Loading calendar...</p></main>;
+  if (error) return <main><p style={{ color: "var(--danger)" }}>Error: {error}</p></main>;
+  if (!calendar) return <main><p>Calendar not found.</p></main>;
 
   const sortedBlocks = [...blocks].sort(
     (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
@@ -336,7 +336,7 @@ export function CalendarPage() {
   const nextBlock = sortedBlocks.find((b) => new Date(b.starts_at).getTime() > nowMs);
 
   return (
-    <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
+    <main>
       <CampNav campId={cId} calendarId={calId} />
       <div
         style={{
@@ -347,8 +347,11 @@ export function CalendarPage() {
           gap: "0.5rem",
         }}
       >
-        <h1 style={{ margin: 0 }}>{calendar.name}</h1>
-        <button type="button" className="no-print" onClick={() => window.print()}>
+        <div>
+          <p className="eyebrow">Schedule</p>
+          <h1 style={{ margin: 0, overflowWrap: "anywhere" }}>{calendar.name}</h1>
+        </div>
+        <button type="button" className="no-print btn-compact" onClick={() => window.print()}>
           Print Schedule
         </button>
       </div>

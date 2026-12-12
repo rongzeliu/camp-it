@@ -128,26 +128,27 @@ export function TasksPage() {
   if (isInvalidId) return <p>Invalid camp ID.</p>;
   if (isBlockedLeader) {
     return (
-      <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
+      <main>
         <Link to={`/camps/${id}`}>← Back to camp</Link>
         <h1>Tasks</h1>
-        <p style={{ color: "crimson" }}>Tasks are restricted to CSJs and Coords.</p>
+        <p style={{ color: "var(--danger)" }}>Tasks are restricted to CSJs and Coords.</p>
       </main>
     );
   }
-  if (loading) return <p>Loading tasks...</p>;
-  if (error) return <p>Error: {error}</p>;
-  if (!camp) return <p>Camp not found.</p>;
+  if (loading) return <main><p className="muted">Loading tasks...</p></main>;
+  if (error) return <main><p style={{ color: "var(--danger)" }}>Error: {error}</p></main>;
+  if (!camp) return <main><p>Camp not found.</p></main>;
 
   const visibleTasks =
     statusFilter === "all" ? tasks : tasks.filter((t) => t.status === statusFilter);
 
   return (
-    <main style={{ padding: "2rem", fontFamily: "system-ui", textAlign: "left" }}>
+    <main>
       <CampNav campId={id} />
+      <p className="eyebrow">Operations Checklist</p>
       <h1>{camp.name} — Tasks (CSJ &amp; Coord)</h1>
 
-      <section style={{ marginTop: "1.5rem" }}>
+      <section>
         <h2>Add Task</h2>
         <form
           onSubmit={handleSubmit}
@@ -244,10 +245,10 @@ export function TasksPage() {
                 >
                   {task.title}
                 </strong>
-                {task.due_date && <span style={{ color: "#555" }}>(Due {task.due_date})</span>}
+                {task.due_date && <span className="muted">(Due {task.due_date})</span>}
                 {task.time_block_title && (
-                  <span style={{ color: "#2563eb", fontSize: "0.9rem" }}>
-                    [{task.time_block_title}]
+                  <span className="badge-pill accent" style={{ fontSize: "0.82rem" }}>
+                    {task.time_block_title}
                   </span>
                 )}
                 <select
@@ -277,7 +278,7 @@ export function TasksPage() {
                   Delete
                 </button>
                 {task.description && (
-                  <div style={{ width: "100%", fontSize: "0.9rem", color: "#555" }}>
+                  <div className="muted" style={{ width: "100%", fontSize: "0.9rem" }}>
                     {task.description}
                   </div>
                 )}

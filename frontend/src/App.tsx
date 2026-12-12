@@ -1,5 +1,6 @@
 import { Routes, Route } from "react-router-dom";
-import { SessionBanner } from "./components/SessionBanner";
+import { AppHeader } from "./components/AppHeader";
+import { BreakUiLab } from "./dev/BreakUiLab";
 import { HomePage } from "./pages/HomePage";
 import { CampDetailPage } from "./pages/CampDetailPage";
 import { CalendarPage } from "./pages/CalendarPage";
@@ -12,7 +13,7 @@ import { AuthCallbackPage } from "./pages/AuthCallbackPage";
 function App() {
   return (
     <>
-      <SessionBanner />
+      <AppHeader />
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/join" element={<JoinCampPage />} />
@@ -22,6 +23,7 @@ function App() {
         <Route path="/camps/:campId/points" element={<PointsPage />} />
         <Route path="/camps/:campId/leaderboard" element={<LeaderboardPage />} />
         <Route path="/camps/:campId/tasks" element={<TasksPage />} />
+        {import.meta.env.DEV && <Route path="/dev/break-ui" element={<BreakUiLab />} />}
       </Routes>
     </>
   );

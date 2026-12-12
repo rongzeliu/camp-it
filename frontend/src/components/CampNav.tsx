@@ -45,29 +45,9 @@ export function CampNav({ campId, calendarId }: Props) {
   ];
 
   return (
-    <nav
-      aria-label="Camp navigation"
-      className="no-print"
-      style={{
-        display: "flex",
-        gap: "0.5rem",
-        flexWrap: "wrap",
-        marginBottom: "1rem",
-        paddingBottom: "0.75rem",
-        borderBottom: "1px solid var(--border)",
-      }}
-    >
+    <nav aria-label="Camp navigation" className="camp-nav no-print">
       {items.map((item) => (
-        <Link
-          key={item.to}
-          to={item.to}
-          style={{
-            padding: "0.35rem 0.7rem",
-            borderRadius: "7px",
-            backgroundColor: item.active ? "var(--accent-soft)" : "transparent",
-            fontWeight: item.active ? 700 : 500,
-          }}
-        >
+        <Link key={item.to} to={item.to} className={item.active ? "active" : undefined}>
           {item.label}
         </Link>
       ))}

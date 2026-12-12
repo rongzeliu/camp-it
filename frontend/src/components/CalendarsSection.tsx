@@ -61,7 +61,7 @@ export function CalendarsSection({ campId }: Props) {
   }
 
   return (
-    <section style={{ marginTop: "2rem" }}>
+    <section>
       <h2>Calendars</h2>
       <form onSubmit={handleSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
         <input
@@ -72,16 +72,13 @@ export function CalendarsSection({ campId }: Props) {
         />
         <button type="submit">Add Calendar</button>
       </form>
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
       {calendars.length === 0 ? (
-        <p>No calendars yet.</p>
+        <p className="muted">No calendars yet.</p>
       ) : (
         <ul>
           {calendars.map((cal) => (
-            <li
-              key={cal.id}
-              style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}
-            >
+            <li key={cal.id} className="list-row">
               {editingId === cal.id ? (
                 <form
                   onSubmit={(e) => handleSaveEdit(e, cal.id)}
@@ -93,26 +90,31 @@ export function CalendarsSection({ campId }: Props) {
                     onChange={(e) => setEditName(e.target.value)}
                     required
                   />
-                  <button type="submit">Save</button>
-                  <button type="button" onClick={() => setEditingId(null)}>
+                  <button type="submit" className="btn-compact">Save</button>
+                  <button type="button" className="btn-compact" onClick={() => setEditingId(null)}>
                     Cancel
                   </button>
                 </form>
               ) : (
                 <>
-                  <Link to={`/camps/${campId}/calendars/${cal.id}`}>{cal.name}</Link>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingId(cal.id);
-                      setEditName(cal.name);
-                    }}
-                  >
-                    Rename
-                  </button>
-                  <button type="button" onClick={() => handleDelete(cal.id)}>
-                    Delete
-                  </button>
+                  <Link to={`/camps/${campId}/calendars/${cal.id}`} className="list-row-main">
+                    {cal.name}
+                  </Link>
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="btn-compact"
+                      onClick={() => {
+                        setEditingId(cal.id);
+                        setEditName(cal.name);
+                      }}
+                    >
+                      Rename
+                    </button>
+                    <button type="button" className="btn-compact btn-ghost" onClick={() => handleDelete(cal.id)}>
+                      Delete
+                    </button>
+                  </div>
                 </>
               )}
             </li>

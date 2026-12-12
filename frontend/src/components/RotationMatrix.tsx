@@ -77,7 +77,14 @@ export function RotationMatrix({
               {classes.map((cls) => (
                 <th
                   key={cls.id}
-                  style={{ textAlign: "left", padding: "0.5rem", borderBottom: "2px solid #ccc" }}
+                  style={{
+                    textAlign: "left",
+                    padding: "0.5rem",
+                    borderBottom: "2px solid var(--border-strong)",
+                    minWidth: "9.5rem",
+                    maxWidth: "12rem",
+                    overflowWrap: "anywhere",
+                  }}
                 >
                   {cls.name}
                 </th>
@@ -100,10 +107,18 @@ export function RotationMatrix({
               const isOverridden = overlapKey !== "" && overriddenRows[block.id] === overlapKey;
 
               return (
-                <tr key={block.id} style={{ borderBottom: "1px solid #eee" }}>
-                  <td style={{ padding: "0.5rem", verticalAlign: "top" }}>
+                <tr key={block.id} style={{ borderBottom: "1px solid var(--border)" }}>
+                  <td
+                    style={{
+                      padding: "0.55rem 0.5rem",
+                      verticalAlign: "top",
+                      minWidth: "9.5rem",
+                      maxWidth: "14rem",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
                     <strong>{block.title}</strong>
-                    <div style={{ fontSize: "0.85em", color: "#555" }}>
+                    <div className="muted" style={{ fontSize: "0.84em" }}>
                       {new Date(block.starts_at).toLocaleTimeString([], {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -117,18 +132,21 @@ export function RotationMatrix({
                     {overlaps.length > 0 && !isOverridden && (
                       <div
                         style={{
-                          fontSize: "0.85em",
-                          color: "#9a6700",
-                          marginTop: "0.25rem",
+                          fontSize: "0.84em",
+                          color: "#b45309",
+                          marginTop: "0.3rem",
                           display: "flex",
-                          gap: "0.5rem",
+                          gap: "0.45rem",
                           alignItems: "center",
                           flexWrap: "wrap",
                         }}
                       >
-                        <span>⚠ Overlap: {overlaps.join(", ")}</span>
+                        <span style={{ overflowWrap: "anywhere" }}>
+                          ⚠ Overlap: {overlaps.join(", ")}
+                        </span>
                         <button
                           type="button"
+                          className="btn-compact"
                           onClick={() =>
                             setOverriddenRows((prev) => ({ ...prev, [block.id]: overlapKey }))
                           }
@@ -139,18 +157,20 @@ export function RotationMatrix({
                     )}
                     {isOverridden && (
                       <div
+                        className="muted"
                         style={{
-                          fontSize: "0.85em",
-                          color: "#666",
-                          marginTop: "0.25rem",
+                          fontSize: "0.84em",
+                          marginTop: "0.3rem",
                           display: "flex",
-                          gap: "0.5rem",
+                          gap: "0.45rem",
                           alignItems: "center",
+                          flexWrap: "wrap",
                         }}
                       >
                         <span>Overlap overridden</span>
                         <button
                           type="button"
+                          className="btn-compact"
                           onClick={() =>
                             setOverriddenRows((prev) => {
                               const next = { ...prev };
@@ -176,13 +196,22 @@ export function RotationMatrix({
                         key={cls.id}
                         style={{
                           padding: "0.5rem",
-                          backgroundColor: isOverlap ? "#fff3cd" : undefined,
+                          verticalAlign: "top",
+                          backgroundColor: isOverlap ? "rgba(245, 158, 11, 0.16)" : undefined,
                         }}
                       >
                         <select
                           aria-label={`${block.title} - ${cls.name}`}
                           value={selectedStationId ?? ""}
                           onChange={(e) => handleChange(block.id, cls.id, e.target.value)}
+                          style={{
+                            width: "100%",
+                            maxWidth: "11rem",
+                            height: "2.35rem",
+                            overflow: "hidden",
+                            textOverflow: "ellipsis",
+                            whiteSpace: "nowrap",
+                          }}
                         >
                           <option value="">—</option>
                           {stations.map((station) => (

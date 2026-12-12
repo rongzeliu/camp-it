@@ -58,7 +58,7 @@ export function ClassesSection({
   }
 
   return (
-    <section style={{ marginTop: "2rem" }}>
+    <section>
       <h2>Classes</h2>
       <form onSubmit={handleSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
         <input
@@ -69,16 +69,13 @@ export function ClassesSection({
         />
         <button type="submit">Add Class</button>
       </form>
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
       {classes.length === 0 ? (
-        <p>No classes yet.</p>
+        <p className="muted">No classes yet.</p>
       ) : (
         <ul>
           {classes.map((cls) => (
-            <li
-              key={cls.id}
-              style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}
-            >
+            <li key={cls.id} className="list-row">
               {editingId === cls.id ? (
                 <form
                   onSubmit={(e) => handleSaveEdit(e, cls.id)}
@@ -90,26 +87,29 @@ export function ClassesSection({
                     onChange={(e) => setEditName(e.target.value)}
                     required
                   />
-                  <button type="submit">Save</button>
-                  <button type="button" onClick={() => setEditingId(null)}>
+                  <button type="submit" className="btn-compact">Save</button>
+                  <button type="button" className="btn-compact" onClick={() => setEditingId(null)}>
                     Cancel
                   </button>
                 </form>
               ) : (
                 <>
-                  <span>{cls.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingId(cls.id);
-                      setEditName(cls.name);
-                    }}
-                  >
-                    Rename
-                  </button>
-                  <button type="button" onClick={() => handleDelete(cls.id)}>
-                    Delete
-                  </button>
+                  <span className="list-row-main">{cls.name}</span>
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="btn-compact"
+                      onClick={() => {
+                        setEditingId(cls.id);
+                        setEditName(cls.name);
+                      }}
+                    >
+                      Rename
+                    </button>
+                    <button type="button" className="btn-compact btn-ghost" onClick={() => handleDelete(cls.id)}>
+                      Delete
+                    </button>
+                  </div>
                 </>
               )}
             </li>

@@ -58,7 +58,7 @@ export function StationsSection({
   }
 
   return (
-    <section style={{ marginTop: "2rem" }}>
+    <section>
       <h2>Stations</h2>
       <form onSubmit={handleSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
         <input
@@ -69,16 +69,13 @@ export function StationsSection({
         />
         <button type="submit">Add Station</button>
       </form>
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
       {stations.length === 0 ? (
-        <p>No stations yet.</p>
+        <p className="muted">No stations yet.</p>
       ) : (
         <ul>
           {stations.map((station) => (
-            <li
-              key={station.id}
-              style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}
-            >
+            <li key={station.id} className="list-row">
               {editingId === station.id ? (
                 <form
                   onSubmit={(e) => handleSaveEdit(e, station.id)}
@@ -90,26 +87,29 @@ export function StationsSection({
                     onChange={(e) => setEditName(e.target.value)}
                     required
                   />
-                  <button type="submit">Save</button>
-                  <button type="button" onClick={() => setEditingId(null)}>
+                  <button type="submit" className="btn-compact">Save</button>
+                  <button type="button" className="btn-compact" onClick={() => setEditingId(null)}>
                     Cancel
                   </button>
                 </form>
               ) : (
                 <>
-                  <span>{station.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingId(station.id);
-                      setEditName(station.name);
-                    }}
-                  >
-                    Rename
-                  </button>
-                  <button type="button" onClick={() => handleDelete(station.id)}>
-                    Delete
-                  </button>
+                  <span className="list-row-main">{station.name}</span>
+                  <div className="row-actions">
+                    <button
+                      type="button"
+                      className="btn-compact"
+                      onClick={() => {
+                        setEditingId(station.id);
+                        setEditName(station.name);
+                      }}
+                    >
+                      Rename
+                    </button>
+                    <button type="button" className="btn-compact btn-ghost" onClick={() => handleDelete(station.id)}>
+                      Delete
+                    </button>
+                  </div>
                 </>
               )}
             </li>

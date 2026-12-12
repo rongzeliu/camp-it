@@ -70,10 +70,10 @@ export function CampDetailPage() {
     };
   }, [id, isInvalidId]);
 
-  if (isInvalidId) return <p>Invalid camp ID</p>;
-  if (loading) return <p>Loading camp...</p>;
-  if (error) return <p>Error: {error}</p>;
-  if (!camp) return <p>Camp not found</p>;
+  if (isInvalidId) return <main><p>Invalid camp ID</p></main>;
+  if (loading) return <main><p className="muted">Loading camp...</p></main>;
+  if (error) return <main><p style={{ color: "var(--danger)" }}>Error: {error}</p></main>;
+  if (!camp) return <main><p>Camp not found</p></main>;
 
   async function handleSaveDriveFolder(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -139,8 +139,9 @@ export function CampDetailPage() {
   }
 
   return (
-    <main style={{ padding: "2rem", fontFamily: "system-ui" }}>
+    <main>
       <CampNav campId={camp.id} />
+
       {editingCamp ? (
         <section>
           <h2>Edit Camp Details</h2>
@@ -176,119 +177,128 @@ export function CampDetailPage() {
               Cancel
             </button>
           </form>
-          {editCampError && <p style={{ color: "red", marginTop: "0.5rem" }}>{editCampError}</p>}
+          {editCampError && (
+            <p style={{ color: "var(--danger)", marginTop: "0.5rem" }}>{editCampError}</p>
+          )}
         </section>
       ) : (
-        <>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
-            <h1 style={{ margin: 0 }}>{camp.name}</h1>
-            <button type="button" onClick={startEditingCamp}>
-              Edit Camp
-            </button>
+        <div className="camp-hero">
+          <div style={{ minWidth: 0 }}>
+            <p className="eyebrow">Camp Overview</p>
+            <h1 style={{ margin: 0, overflowWrap: "anywhere" }}>{camp.name}</h1>
+            <div className="camp-meta-row">
+              <span className="badge-pill accent">Code: {camp.join_code}</span>
+              <span className="badge-pill">
+                {camp.start_date} – {camp.end_date}
+              </span>
+            </div>
           </div>
-          <p>Join code: <code>{camp.join_code}</code></p>
-          <p>
-            {camp.start_date} to {camp.end_date}
-          </p>
-        </>
+          <button type="button" className="btn-compact" onClick={startEditingCamp}>
+            Edit Camp
+          </button>
+        </div>
       )}
 
       <CalendarsSection campId={camp.id} />
 
-      <ClassesSection
-        campId={camp.id}
-        classes={classes}
-        onCreated={(cls) => setClasses((prev) => [...prev, cls])}
-        onUpdated={(cls) => setClasses((prev) => prev.map((c) => (c.id === cls.id ? cls : c)))}
-        onDeleted={(classId) => setClasses((prev) => prev.filter((c) => c.id !== classId))}
-      />
+      <div className="camp-setup-grid">
+        <ClassesSection
+          campId={camp.id}
+          classes={classes}
+          onCreated={(cls) => setClasses((prev) => [...prev, cls])}
+          onUpdated={(cls) => setClasses((prev) => prev.map((c) => (c.id === cls.id ? cls : c)))}
+          onDeleted={(classId) => setClasses((prev) => prev.filter((c) => c.id !== classId))}
+        />
 
-      <StationsSection
-        campId={camp.id}
-        stations={stations}
-        onCreated={(station) => setStations((prev) => [...prev, station])}
-        onUpdated={(station) =>
-          setStations((prev) => prev.map((s) => (s.id === station.id ? station : s)))
-        }
-        onDeleted={(stationId) => setStations((prev) => prev.filter((s) => s.id !== stationId))}
-      />
+        <StationsSection
+          campId={camp.id}
+          stations={stations}
+          onCreated={(station) => setStations((prev) => [...prev, station])}
+          onUpdated={(station) =>
+            setStations((prev) => prev.map((s) => (s.id === station.id ? station : s)))
+          }
+          onDeleted={(stationId) => setStations((prev) => prev.filter((s) => s.id !== stationId))}
+        />
 
-      <TeamsSection
-        campId={camp.id}
-        classes={classes}
-        stations={stations}
-        teams={teams}
-        onCreated={(team) => setTeams((prev) => [...prev, team])}
-        onDeleted={(teamId) => setTeams((prev) => prev.filter((t) => t.id !== teamId))}
-      />
+        <TeamsSection
+          campId={camp.id}
+          classes={classes}
+          stations={stations}
+          teams={teams}
+          onCreated={(team) => setTeams((prev) => [...prev, team])}
+          onDeleted={(teamId) => setTeams((prev) => prev.filter((t) => t.id !== teamId))}
+        />
 
-      <RosterSection campId={camp.id} teams={teams} />
+        <RosterSection campId={camp.id} teams={teams} />
 
-      <section style={{ marginTop: "2rem" }}>
-        <h2>Google Drive Sync Folder</h2>
-        <p style={{ marginBottom: "0.75rem" }}>
-          Paste an existing Google Drive folder URL or ID. Synced block resources will be filed into{" "}
-          <code>&lt;Station&gt; / Day &lt;N&gt;</code>.
-        </p>
-        <form onSubmit={handleSaveDriveFolder} style={{ display: "flex", gap: "0.5rem" }}>
-          <input
-            placeholder="https://drive.google.com/drive/folders/... or folder ID"
-            value={driveInput}
-            onChange={(e) => setDriveInput(e.target.value)}
-          />
-          <button type="submit">Save Folder</button>
-        </form>
-        {camp.drive_folder_id && (
-          <p style={{ marginTop: "0.5rem" }}>
-            Linked folder:{" "}
-            <a
-              href={`https://drive.google.com/drive/folders/${camp.drive_folder_id}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              {camp.drive_folder_id} ↗
-            </a>
+        <section>
+          <h2>Google Drive Sync Folder</h2>
+          <p className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.75rem" }}>
+            Paste an existing Google Drive folder URL or ID. Synced block resources file into{" "}
+            <code>&lt;Station&gt; / Day &lt;N&gt;</code>.
           </p>
-        )}
-        {driveMessage && <p style={{ marginTop: "0.5rem" }}>{driveMessage}</p>}
-      </section>
+          <form onSubmit={handleSaveDriveFolder} style={{ display: "flex", gap: "0.5rem" }}>
+            <input
+              placeholder="Drive folder URL or ID"
+              value={driveInput}
+              onChange={(e) => setDriveInput(e.target.value)}
+            />
+            <button type="submit">Save Folder</button>
+          </form>
+          {camp.drive_folder_id && (
+            <p style={{ marginTop: "0.65rem", overflowWrap: "anywhere" }}>
+              Linked folder:{" "}
+              <a
+                href={`https://drive.google.com/drive/folders/${camp.drive_folder_id}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {camp.drive_folder_id} ↗
+              </a>
+            </p>
+          )}
+          {driveMessage && <p style={{ marginTop: "0.5rem" }}>{driveMessage}</p>}
+        </section>
 
-      <section style={{ marginTop: "2rem" }}>
-        <h2>Copy Camp Structure</h2>
-        <p style={{ marginBottom: "0.75rem" }}>
-          Create a new camp with all of this camp&apos;s calendars, classes, stations, and teams pre-copied.
-        </p>
-        <form onSubmit={handleCloneCamp} style={{ display: "flex", gap: "0.5rem" }}>
-          <input
-            placeholder="New camp name (e.g. Summer Camp 2028)"
-            value={cloneName}
-            onChange={(e) => setCloneName(e.target.value)}
-            required
-          />
-          <input
-            placeholder="New join code"
-            value={cloneCode}
-            onChange={(e) => setCloneCode(e.target.value)}
-            required
-          />
-          <input
-            type="date"
-            aria-label="New camp start date"
-            value={cloneStart}
-            onChange={(e) => setCloneStart(e.target.value)}
-            required
-          />
-          <input
-            type="date"
-            aria-label="New camp end date"
-            value={cloneEnd}
-            onChange={(e) => setCloneEnd(e.target.value)}
-            required
-          />
-          <button type="submit">Duplicate Camp</button>
-        </form>
-        {cloneError && <p style={{ color: "red", marginTop: "0.5rem" }}>{cloneError}</p>}
-      </section>
+        <section>
+          <h2>Copy Camp Structure</h2>
+          <p className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.75rem" }}>
+            Create a new camp with all calendars, classes, stations, and teams pre-copied.
+          </p>
+          <form onSubmit={handleCloneCamp} style={{ display: "flex", gap: "0.5rem" }}>
+            <input
+              placeholder="New camp name (e.g. Summer Camp 2028)"
+              value={cloneName}
+              onChange={(e) => setCloneName(e.target.value)}
+              required
+            />
+            <input
+              placeholder="New join code"
+              value={cloneCode}
+              onChange={(e) => setCloneCode(e.target.value)}
+              required
+            />
+            <input
+              type="date"
+              aria-label="New camp start date"
+              value={cloneStart}
+              onChange={(e) => setCloneStart(e.target.value)}
+              required
+            />
+            <input
+              type="date"
+              aria-label="New camp end date"
+              value={cloneEnd}
+              onChange={(e) => setCloneEnd(e.target.value)}
+              required
+            />
+            <button type="submit">Duplicate Camp</button>
+          </form>
+          {cloneError && (
+            <p style={{ color: "var(--danger)", marginTop: "0.5rem" }}>{cloneError}</p>
+          )}
+        </section>
+      </div>
     </main>
   );
 }
