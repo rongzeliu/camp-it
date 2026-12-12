@@ -1,8 +1,8 @@
 import urllib.error
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app import models, schemas
-from app.dependencies import get_db, get_valid_camp, get_valid_time_block
+from app.dependencies import get_actor_leader_id, get_db, get_valid_camp, get_valid_time_block
 from app.services import google_drive
 
 router = APIRouter(tags=["drive"])
@@ -30,7 +30,7 @@ def sync_resource_to_drive(
     calendar_id: int,
     block_id: int,
     resource_id: int,
-    x_actor_leader_id: int | None = Header(default=None),
+    actor_leader_id: int | None = Depends(get_actor_leader_id),
     camp: models.Camp = Depends(get_valid_camp),
     block: models.TimeBlock = Depends(get_valid_time_block),
     db: Session = Depends(get_db),
@@ -41,7 +41,7 @@ def sync_resource_to_drive(
             detail="Set a Google Drive folder on the Camp page before syncing",
         )
 
-    if x_actor_leader_id is None:
+    if actor_leader_id is None:
         raise HTTPException(
             status_code=401,
             detail="Sign in with Google first to sync resources to Drive",
@@ -49,7 +49,7 @@ def sync_resource_to_drive(
 
     account = (
         db.query(models.Account)
-        .filter(models.Account.leader_id == x_actor_leader_id)
+        .filter(models.Account.leader_id == actor_leader_id)
         .first()
     )
     if account is None or not account.google_access_token:

@@ -22,6 +22,7 @@ from app.routers import (
     tasks,
     auth,
     drive,
+    overrides,
 )
 
 app = FastAPI(title="camp-it")
@@ -51,6 +52,7 @@ app.include_router(points.router)
 app.include_router(tasks.router)
 app.include_router(auth.router)
 app.include_router(drive.router)
+app.include_router(overrides.router)
 
 
 @app.get("/health")

@@ -6,22 +6,40 @@ import {
   getCalendar,
   listBlockAssignments,
   listClasses,
+  listMemberships,
+  listOverrides,
   listStations,
   listTimeBlocks,
+  setResponsibleLeader,
   shiftTimeBlocks,
   updateTimeBlock,
 } from "../api/client";
 import { BlockResources } from "../components/BlockResources";
+import { LeaderOverridesPanel } from "../components/LeaderOverridesPanel";
 import { RoleScheduleView } from "../components/RoleScheduleView";
 import { RotationMatrix } from "../components/RotationMatrix";
 import { TimeGridView } from "../components/TimeGridView";
 import { getCampSession } from "../session";
-import type { BlockAssignment, Calendar, CampClass, Station, TimeBlock } from "../types";
+import type {
+  BlockAssignment,
+  Calendar,
+  CampClass,
+  CampMembership,
+  LeaderOverride,
+  Station,
+  TimeBlock,
+} from "../types";
 
-type ScheduleView = "blocks" | "grid" | "matrix" | "class" | "station";
+type ScheduleView = "blocks" | "grid" | "matrix" | "class" | "station" | "overrides";
 
 function parseInitialView(raw: string | null): ScheduleView {
-  if (raw === "grid" || raw === "matrix" || raw === "class" || raw === "station") {
+  if (
+    raw === "grid" ||
+    raw === "matrix" ||
+    raw === "class" ||
+    raw === "station" ||
+    raw === "overrides"
+  ) {
     return raw;
   }
   return "blocks";
@@ -41,12 +59,15 @@ export function CalendarPage() {
   const isInvalidParams = !campId || !calendarId || Number.isNaN(cId) || Number.isNaN(calId);
   const session = getCampSession();
   const canEditStructure = !(session && session.camp_id === cId && session.role !== "coord");
+  const canAssignResponsible = !(session && session.camp_id === cId && session.role === "leader");
 
   const [calendar, setCalendar] = useState<Calendar | null>(null);
   const [blocks, setBlocks] = useState<TimeBlock[]>([]);
   const [classes, setClasses] = useState<CampClass[]>([]);
   const [stations, setStations] = useState<Station[]>([]);
+  const [memberships, setMemberships] = useState<CampMembership[]>([]);
   const [assignments, setAssignments] = useState<BlockAssignment[]>([]);
+  const [overrides, setOverrides] = useState<LeaderOverride[]>([]);
   const [view, setView] = useState<ScheduleView>(() => parseInitialView(searchParams.get("view")));
   const initialTargetId = searchParams.get("targetId");
   const [loading, setLoading] = useState(true);
@@ -77,17 +98,31 @@ export function CalendarPage() {
       listTimeBlocks(cId, calId),
       listClasses(cId),
       listStations(cId),
+      listMemberships(cId),
       listBlockAssignments(cId, calId),
+      listOverrides(cId, calId),
     ])
-      .then(([calendarData, blocksData, classesData, stationsData, assignmentsData]) => {
-        if (cancelled) return;
-        setCalendar(calendarData);
-        setBlocks(blocksData);
-        setClasses(classesData);
-        setStations(stationsData);
-        setAssignments(assignmentsData);
-        setError(null);
-      })
+      .then(
+        ([
+          calendarData,
+          blocksData,
+          classesData,
+          stationsData,
+          memberData,
+          assignmentsData,
+          overridesData,
+        ]) => {
+          if (cancelled) return;
+          setCalendar(calendarData);
+          setBlocks(blocksData);
+          setClasses(classesData);
+          setStations(stationsData);
+          setMemberships(memberData);
+          setAssignments(assignmentsData);
+          setOverrides(overridesData);
+          setError(null);
+        },
+      )
       .catch((err) => {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : "Failed to load calendar");
@@ -96,13 +131,18 @@ export function CalendarPage() {
         if (!cancelled) setLoading(false);
       });
 
-    // Live polling every 5s so schedule shifts & rotations sync to phones automatically
+    // Live polling every 5s so schedule shifts, rotations & overrides sync to phones automatically
     const poll = window.setInterval(() => {
-      Promise.all([listTimeBlocks(cId, calId), listBlockAssignments(cId, calId)])
-        .then(([blocksData, assignmentsData]) => {
+      Promise.all([
+        listTimeBlocks(cId, calId),
+        listBlockAssignments(cId, calId),
+        listOverrides(cId, calId),
+      ])
+        .then(([blocksData, assignmentsData, overridesData]) => {
           if (cancelled) return;
           setBlocks(blocksData);
           setAssignments(assignmentsData);
+          setOverrides(overridesData);
         })
         .catch(() => {
           // Keep existing UI state on transient poll failure
@@ -219,11 +259,42 @@ export function CalendarPage() {
       await deleteTimeBlock(cId, calId, blockId);
       setBlocks((prev) => prev.filter((b) => b.id !== blockId));
       setAssignments((prev) => prev.filter((a) => a.time_block_id !== blockId));
+      setOverrides((prev) => prev.filter((o) => o.time_block_id !== blockId));
       if (openBlockId === blockId) setOpenBlockId(null);
       if (editingBlockId === blockId) setEditingBlockId(null);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to delete time block");
     }
+  }
+
+  async function handleResponsibleChange(blockId: number, rawLeaderId: string) {
+    setFormError(null);
+    try {
+      const updated = await setResponsibleLeader(
+        cId,
+        calId,
+        blockId,
+        rawLeaderId ? Number(rawLeaderId) : null,
+      );
+      setBlocks((prev) => prev.map((b) => (b.id === blockId ? updated : b)));
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to update responsible leader");
+    }
+  }
+
+  function handleUpsertOverride(saved: LeaderOverride) {
+    setOverrides((prev) => {
+      const filtered = prev.filter(
+        (o) => !(o.time_block_id === saved.time_block_id && o.leader_id === saved.leader_id),
+      );
+      return [...filtered, saved];
+    });
+  }
+
+  function handleDeleteOverride(blockId: number, leaderId: number) {
+    setOverrides((prev) =>
+      prev.filter((o) => !(o.time_block_id === blockId && o.leader_id === leaderId)),
+    );
   }
 
   function handleUpsertAssignment(saved: BlockAssignment) {
@@ -263,6 +334,7 @@ export function CalendarPage() {
             ["matrix", "Rotation Matrix"],
             ["class", "By Class"],
             ["station", "By Station"],
+            ["overrides", `Overrides${overrides.length > 0 ? ` (${overrides.length})` : ""}`],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -448,6 +520,53 @@ export function CalendarPage() {
                             </button>
                           )}
                         </div>
+                        <div
+                          style={{
+                            display: "flex",
+                            gap: "0.5rem",
+                            alignItems: "center",
+                            flexWrap: "wrap",
+                            marginTop: "0.35rem",
+                            fontSize: "0.9rem",
+                          }}
+                        >
+                          <span>Responsible:</span>
+                          {canAssignResponsible && memberships.length > 0 ? (
+                            <>
+                              <select
+                                aria-label={`Responsible leader for ${block.title}`}
+                                value={block.responsible_leader_id ?? ""}
+                                onChange={(e) =>
+                                  handleResponsibleChange(block.id, e.target.value)
+                                }
+                              >
+                                <option value="">Unassigned</option>
+                                {memberships.map((m) => (
+                                  <option key={m.leader_id} value={m.leader_id}>
+                                    {m.leader_name} ({m.role})
+                                  </option>
+                                ))}
+                              </select>
+                              {session &&
+                                memberships.some((m) => m.leader_id === session.leader_id) &&
+                                block.responsible_leader_id !== session.leader_id && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleResponsibleChange(block.id, String(session.leader_id))
+                                    }
+                                  >
+                                    Claim
+                                  </button>
+                                )}
+                            </>
+                          ) : (
+                            <span>
+                              {memberships.find((m) => m.leader_id === block.responsible_leader_id)
+                                ?.leader_name ?? "Unassigned"}
+                            </span>
+                          )}
+                        </div>
                         {block.description && (
                           <p style={{ margin: "0.25rem 0" }}>{block.description}</p>
                         )}
@@ -496,6 +615,20 @@ export function CalendarPage() {
           classes={classes}
           stations={stations}
           assignments={assignments}
+        />
+      )}
+
+      {view === "overrides" && (
+        <LeaderOverridesPanel
+          campId={cId}
+          calendarId={calId}
+          blocks={sortedBlocks}
+          memberships={memberships}
+          stations={stations}
+          overrides={overrides}
+          canEdit={canEditStructure}
+          onUpsert={handleUpsertOverride}
+          onDelete={handleDeleteOverride}
         />
       )}
     </main>

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from datetime import datetime
 from app import models, schemas
-from app.dependencies import get_db
+from app.dependencies import get_actor_leader_id, get_db
 from typing import List
 
 router = APIRouter(prefix="/camps", tags=["camps"])
@@ -14,9 +14,29 @@ def list_camps(db : Session = Depends(get_db)):
     return db.query(models.Camp).filter(models.Camp.deleted_at == None).all()
 
 @router.post("/", response_model=schemas.CampResponse)
-def create_camps(camp: schemas.CampCreate, db : Session = Depends(get_db)):
+def create_camps(
+    camp: schemas.CampCreate,
+    actor_leader_id: int | None = Depends(get_actor_leader_id),
+    db: Session = Depends(get_db),
+):
     db_camp = models.Camp(name = camp.name, join_code = camp.join_code, start_date = camp.start_date, end_date = camp.end_date)
     db.add(db_camp)
+    db.flush()
+    if actor_leader_id is not None:
+        leader_exists = (
+            db.query(models.Leader.id)
+            .filter(models.Leader.id == actor_leader_id)
+            .first()
+        )
+        if leader_exists is not None:
+            db.add(
+                models.CampMembership(
+                    camp_id=db_camp.id,
+                    leader_id=actor_leader_id,
+                    role="coord",
+                    team_id=None,
+                )
+            )
     db.commit()
     db.refresh(db_camp)
     return db_camp

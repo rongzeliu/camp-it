@@ -438,3 +438,22 @@ class DriveSyncResponse(BaseModel):
     folder_path: str
     drive_file_id: str
     drive_file_url: str
+
+
+# Responsible Leader & One-Off Leader Overrides
+class ResponsibleLeaderUpdate(BaseModel):
+    responsible_leader_id: int | None = None
+
+
+class LeaderOverrideResponse(BaseModel):
+    time_block_id: int
+    leader_id: int
+    leader_name: str
+    station_id: int | None = None
+    station_name: str | None = None
+    note: str | None = None
+
+
+class LeaderOverrideUpsert(BaseModel):
+    station_id: int | None = None
+    note: str | None = None

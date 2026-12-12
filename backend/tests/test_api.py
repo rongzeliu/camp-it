@@ -206,7 +206,50 @@ class CampItApiTests(unittest.TestCase):
             self.assertEqual(status, 200)
             self.assertEqual(task["time_block_title"], "Morning Session")
 
-            # Deleting block cascades assignments and sets task.time_block_id to NULL cleanly
+            # Responsible leader assignment: regular leader blocked (403), coord succeeds (200)
+            status, _ = request_json(
+                "PUT",
+                f"/camps/{camp_id}/calendars/{cal_id}/time_blocks/{block_id}/responsible",
+                {"responsible_leader_id": leader["leader_id"]},
+                headers=leader_headers,
+            )
+            self.assertEqual(status, 403)
+
+            status, updated_block = request_json(
+                "PUT",
+                f"/camps/{camp_id}/calendars/{cal_id}/time_blocks/{block_id}/responsible",
+                {"responsible_leader_id": leader["leader_id"]},
+                headers=coord_headers,
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(updated_block["responsible_leader_id"], leader["leader_id"])
+
+            # Leader override: regular leader blocked (403), coord creates & lists (200)
+            status, _ = request_json(
+                "PUT",
+                f"/camps/{camp_id}/calendars/{cal_id}/overrides/{block_id}/leaders/{leader['leader_id']}",
+                {"station_id": station_id, "note": "Covering archery"},
+                headers=leader_headers,
+            )
+            self.assertEqual(status, 403)
+
+            status, ov = request_json(
+                "PUT",
+                f"/camps/{camp_id}/calendars/{cal_id}/overrides/{block_id}/leaders/{leader['leader_id']}",
+                {"station_id": station_id, "note": "Covering archery"},
+                headers=coord_headers,
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(ov["station_name"], "Archery")
+            self.assertEqual(ov["note"], "Covering archery")
+
+            status, overrides = request_json(
+                "GET", f"/camps/{camp_id}/calendars/{cal_id}/overrides/"
+            )
+            self.assertEqual(status, 200)
+            self.assertEqual(len(overrides), 1)
+
+            # Deleting block cascades assignments/overrides and sets task.time_block_id to NULL cleanly
             status, _ = request_json(
                 "DELETE",
                 f"/camps/{camp_id}/calendars/{cal_id}/time_blocks/{block_id}",

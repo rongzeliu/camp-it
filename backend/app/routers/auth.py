@@ -8,11 +8,12 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from app import models
-from app.dependencies import get_db
+from app.dependencies import get_actor_leader_id, get_db
+from app.security import SESSION_COOKIE_NAME, SESSION_TTL_SECONDS, create_session_token
 
 load_dotenv()
 
@@ -181,21 +182,38 @@ def google_callback(
             "return_to": return_to,
         }
     )
-    return RedirectResponse(url=f"{frontend_url}/auth/callback?{params}")
+    response = RedirectResponse(url=f"{frontend_url}/auth/callback?{params}")
+    cookie_token = create_session_token(account.leader_id, account.email)
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=cookie_token,
+        httponly=True,
+        samesite="lax",
+        secure=frontend_url.startswith("https://"),
+        max_age=SESSION_TTL_SECONDS,
+        path="/",
+    )
+    return response
+
+
+@router.post("/logout")
+def logout(response: Response):
+    response.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    return {"message": "Signed out"}
 
 
 @router.get("/accounts/me")
 def get_my_google_account(
-    x_actor_leader_id: int | None = Header(default=None),
+    actor_leader_id: int | None = Depends(get_actor_leader_id),
     db: Session = Depends(get_db),
 ):
-    if x_actor_leader_id is None:
+    if actor_leader_id is None:
         return {"connected": False, "email": None}
     account = (
         db.query(models.Account)
-        .filter(models.Account.leader_id == x_actor_leader_id)
+        .filter(models.Account.leader_id == actor_leader_id)
         .first()
     )
     if account is None or not account.google_access_token:
         return {"connected": False, "email": None}
-    return {"connected": True, "email": account.email}
+    return {"connected": True, "email": account.email, "leader_id": account.leader_id}

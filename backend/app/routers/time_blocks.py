@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 from app import models, schemas
-from app.dependencies import get_db, get_valid_calendar, require_coord
+from app.dependencies import get_db, get_valid_calendar, require_coord, require_csj_or_coord
 from typing import List
 
 router = APIRouter(prefix="/camps/{camp_id}/calendars/{calendar_id}/time_blocks", tags=["time_blocks"], dependencies=[Depends(get_valid_calendar)])
@@ -89,6 +89,44 @@ def put_time_blocks(block_id: int, calendar_id: int, time_block_update: schemas.
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code = 400, detail = "Bad Request")
+    return time_block
+
+
+@router.put(
+    "/{block_id}/responsible",
+    response_model=schemas.TimeBlockResponse,
+    dependencies=[Depends(require_csj_or_coord)],
+)
+def set_responsible_leader(
+    camp_id: int,
+    calendar_id: int,
+    block_id: int,
+    payload: schemas.ResponsibleLeaderUpdate,
+    db: Session = Depends(get_db),
+):
+    time_block = (
+        db.query(models.TimeBlock)
+        .filter(models.TimeBlock.id == block_id, models.TimeBlock.calendar_id == calendar_id)
+        .first()
+    )
+    if time_block is None:
+        raise HTTPException(status_code=404, detail="Time block not found")
+
+    if payload.responsible_leader_id is not None:
+        member = (
+            db.query(models.CampMembership)
+            .filter(
+                models.CampMembership.camp_id == camp_id,
+                models.CampMembership.leader_id == payload.responsible_leader_id,
+            )
+            .first()
+        )
+        if member is None:
+            raise HTTPException(status_code=404, detail="Leader not found in camp roster")
+
+    time_block.responsible_leader_id = payload.responsible_leader_id
+    db.commit()
+    db.refresh(time_block)
     return time_block
 
 

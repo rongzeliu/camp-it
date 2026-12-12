@@ -1,31 +1,8 @@
 from typing import List
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app import models, schemas
-from app.dependencies import get_db, get_valid_camp
-
-
-def require_csj_or_coord(
-    camp_id: int,
-    x_actor_leader_id: int | None = Header(default=None),
-    db: Session = Depends(get_db),
-) -> None:
-    if x_actor_leader_id is None:
-        return
-    membership = (
-        db.query(models.CampMembership)
-        .filter(
-            models.CampMembership.camp_id == camp_id,
-            models.CampMembership.leader_id == x_actor_leader_id,
-        )
-        .first()
-    )
-    if membership is None or membership.role not in ("csj", "coord"):
-        raise HTTPException(
-            status_code=403,
-            detail="Tasks are restricted to CSJs and Coords",
-        )
-
+from app.dependencies import get_db, get_valid_camp, require_csj_or_coord
 
 router = APIRouter(
     prefix="/camps/{camp_id}/tasks",

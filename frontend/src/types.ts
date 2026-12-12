@@ -229,6 +229,21 @@ export interface DriveSyncResponse {
   drive_file_url: string;
 }
 
+// Leader Overrides (one-off exceptions)
+export interface LeaderOverride {
+  time_block_id: number;
+  leader_id: number;
+  leader_name: string;
+  station_id: number | null;
+  station_name: string | null;
+  note: string | null;
+}
+
+export interface LeaderOverrideUpsert {
+  station_id?: number | null;
+  note?: string | null;
+}
+
 // Task (CSJ & Coord only)
 export type TaskStatus = "todo" | "in_progress" | "done";
 

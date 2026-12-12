@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { logoutSession } from "../api/client";
 import { clearCampSession, getCampSession, onCampSessionChange } from "../session";
 import type { CampJoinResponse } from "../types";
 
@@ -13,7 +14,12 @@ export function SessionBanner() {
 
   if (!session) return null;
 
-  function handleSignOut() {
+  async function handleSignOut() {
+    try {
+      await logoutSession();
+    } catch {
+      // Ignore network errors on logout and still clear local session
+    }
     clearCampSession();
     navigate("/");
   }

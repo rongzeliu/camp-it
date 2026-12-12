@@ -35,6 +35,8 @@ import type {
   TaskCreate,
   TaskUpdate,
   DriveSyncResponse,
+  LeaderOverride,
+  LeaderOverrideUpsert,
 } from "../types";
 
 export const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
@@ -48,6 +50,7 @@ export async function apiFetch<T>(
         ? { "X-Actor-Leader-Id": String(session.leader_id) }
         : {};
     const res = await fetch(`${API_BASE}${path}`, {
+        credentials: "include",
         ...options,
         headers: {
             "Content-Type": "application/json",
@@ -506,5 +509,64 @@ export function syncResourceToDrive(
   return apiFetch<DriveSyncResponse>(
     `/camps/${campId}/calendars/${calendarId}/time_blocks/${blockId}/resources/${resourceId}/sync-drive`,
     { method: "POST" },
+  );
+}
+
+// Auth
+export function logoutSession(): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>("/auth/logout", { method: "POST" });
+}
+
+// Responsible Leader
+export function setResponsibleLeader(
+  campId: number,
+  calendarId: number,
+  blockId: number,
+  responsibleLeaderId: number | null,
+): Promise<TimeBlock> {
+  return apiFetch<TimeBlock>(
+    `/camps/${campId}/calendars/${calendarId}/time_blocks/${blockId}/responsible`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ responsible_leader_id: responsibleLeaderId }),
+    },
+  );
+}
+
+// Leader Overrides
+export function listOverrides(
+  campId: number,
+  calendarId: number,
+): Promise<LeaderOverride[]> {
+  return apiFetch<LeaderOverride[]>(
+    `/camps/${campId}/calendars/${calendarId}/overrides/`,
+  );
+}
+
+export function upsertOverride(
+  campId: number,
+  calendarId: number,
+  blockId: number,
+  leaderId: number,
+  data: LeaderOverrideUpsert,
+): Promise<LeaderOverride> {
+  return apiFetch<LeaderOverride>(
+    `/camps/${campId}/calendars/${calendarId}/overrides/${blockId}/leaders/${leaderId}`,
+    {
+      method: "PUT",
+      body: JSON.stringify(data),
+    },
+  );
+}
+
+export function deleteOverride(
+  campId: number,
+  calendarId: number,
+  blockId: number,
+  leaderId: number,
+): Promise<{ message: string }> {
+  return apiFetch<{ message: string }>(
+    `/camps/${campId}/calendars/${calendarId}/overrides/${blockId}/leaders/${leaderId}`,
+    { method: "DELETE" },
   );
 }
