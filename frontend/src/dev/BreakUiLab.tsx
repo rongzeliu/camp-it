@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { CampNav } from "../components/CampNav";
 import { ClassesSection } from "../components/ClassesSection";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { DateRangeField } from "../components/DateRangeField";
+import { InteractiveScheduleGrid } from "../components/InteractiveScheduleGrid";
 import { RotationMatrix } from "../components/RotationMatrix";
 import { StationsSection } from "../components/StationsSection";
 import { TeamsSection } from "../components/TeamsSection";
-import { TimeGridView } from "../components/TimeGridView";
 import { formatDateRange } from "../dates";
 import type {
   BlockAssignment,
@@ -177,6 +179,13 @@ function buildFixture(mode: FixtureMode): FixtureSet {
           station_id: null,
         },
         { id: 2, camp_id: 1, name: "Q", class_id: null, station_id: 1 },
+        {
+          id: 3,
+          camp_id: 1,
+          name: "General-Audio-Visual-And-Stage-Production-Crew",
+          class_id: null,
+          station_id: null,
+        },
       ],
       blocks: [
         {
@@ -318,8 +327,13 @@ const BAR_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(-
 
 export function BreakUiLab() {
   const [mode, setMode] = useState<FixtureMode>("worst");
+  const [startDate, setStartDate] = useState("2026-07-10");
+  const [endDate, setEndDate] = useState("2026-07-14");
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const data = buildFixture(mode);
   const maxPts = Math.max(1, ...data.leaderboard.map((e) => e.total_points));
+  const schedStart = mode === "huge" ? "2026-07-10" : "2026-07-10";
+  const schedEnd = mode === "huge" ? "2026-07-16" : mode === "one" ? "2026-07-10" : "2026-07-12";
 
   return (
     <main style={{ paddingBottom: "6rem" }}>
@@ -338,10 +352,30 @@ export function BreakUiLab() {
             </p>
           )}
         </div>
-        <button type="button" className="btn-compact">
-          Edit Camp
-        </button>
+        <div className="row-actions">
+          <button type="button" className="btn-compact" onClick={() => setConfirmOpen(true)}>
+            Test Confirm Modal
+          </button>
+          <button type="button" className="btn-compact">
+            Edit Camp
+          </button>
+        </div>
       </div>
+
+      <section>
+        <h2>Date Range Picker Stress Test</h2>
+        <div style={{ maxWidth: "420px" }}>
+          <DateRangeField
+            startDate={startDate}
+            endDate={endDate}
+            align="left"
+            onChange={(s, e) => {
+              setStartDate(s);
+              setEndDate(e);
+            }}
+          />
+        </div>
+      </section>
 
       <div className="camp-setup-grid">
         <ClassesSection
@@ -411,7 +445,7 @@ export function BreakUiLab() {
                       <div
                         key={seg.label}
                         style={{
-                          width: `${(Math.max(0, seg.points) / maxPts) * 100}%`,
+                          width: `${(Math.max(0, seg.points) / maxPts) * 80}%`,
                           height: "100%",
                           backgroundColor: BAR_COLORS[si % BAR_COLORS.length],
                         }}
@@ -436,13 +470,50 @@ export function BreakUiLab() {
         onDelete={() => {}}
       />
 
-      <TimeGridView
+      <InteractiveScheduleGrid
         campId={1}
         calendarId={1}
+        campStartDate={schedStart}
+        campEndDate={schedEnd}
         blocks={data.blocks}
         classes={data.classes}
         stations={data.stations}
+        memberships={[]}
         assignments={data.assignments}
+        canEdit={true}
+        canAssignResponsible={true}
+        actorLeaderId={null}
+        onCreateBlock={async (d) => ({
+          id: Date.now(),
+          calendar_id: 1,
+          title: d.title,
+          starts_at: d.starts_at,
+          ends_at: d.ends_at,
+          description: d.description,
+          responsible_leader_id: null,
+        })}
+        onUpdateBlock={async (id, d) => ({
+          id,
+          calendar_id: 1,
+          title: d.title ?? "Updated",
+          starts_at: d.starts_at ?? "2026-07-10T09:00:00",
+          ends_at: d.ends_at ?? "2026-07-10T10:00:00",
+          description: d.description ?? null,
+          responsible_leader_id: null,
+        })}
+        onDeleteBlock={async () => {}}
+        onSetResponsible={async () => {}}
+        onCopyDay={async () => 0}
+      />
+
+      <ConfirmDialog
+        open={confirmOpen}
+        title={`Permanently delete "${data.campName}"?`}
+        description="This removes the camp and all of its schedules, rosters, points, and tasks. This cannot be undone."
+        confirmLabel="Delete immediately"
+        destructive
+        onConfirm={() => setConfirmOpen(false)}
+        onCancel={() => setConfirmOpen(false)}
       />
 
       <div
@@ -453,7 +524,7 @@ export function BreakUiLab() {
           bottom: "0.75rem",
           left: "50%",
           transform: "translateX(-50%)",
-          zIndex: 100,
+          zIndex: 45,
           display: "flex",
           flexWrap: "wrap",
           justifyContent: "center",

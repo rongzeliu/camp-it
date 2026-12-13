@@ -44,7 +44,7 @@ interface Props {
 const START_HOUR = 7;
 const END_HOUR = 21;
 const TOTAL_HOURS = END_HOUR - START_HOUR;
-const PX_PER_HOUR = 64;
+const PX_PER_HOUR = 88;
 const SNAP_MINUTES = 15;
 const GRID_HEIGHT = TOTAL_HOURS * PX_PER_HOUR;
 
@@ -524,7 +524,7 @@ export function InteractiveScheduleGrid({
                 <div
                   key={START_HOUR + i}
                   className="sched-axis-label"
-                  style={{ top: `${i * PX_PER_HOUR - 8}px` }}
+                  style={{ top: `${i === 0 ? 2 : i * PX_PER_HOUR - 8}px` }}
                 >
                   {formatHourLabel(START_HOUR + i)}
                 </div>

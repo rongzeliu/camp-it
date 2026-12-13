@@ -207,7 +207,9 @@ export function RotationMatrix({
                           style={{
                             width: "100%",
                             maxWidth: "11rem",
-                            height: "2.35rem",
+                            minHeight: "2.25rem",
+                            height: "2.25rem",
+                            paddingRight: "2.25rem",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
                             whiteSpace: "nowrap",
