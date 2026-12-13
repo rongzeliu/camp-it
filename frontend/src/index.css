@@ -506,9 +506,7 @@ section {
 .camp-nav {
   display: flex;
   gap: var(--space-6);
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  white-space: nowrap;
+  flex-wrap: wrap;
   margin-bottom: var(--space-6);
   border-bottom: 1px solid var(--border);
 }
@@ -519,8 +517,13 @@ section {
   font-weight: 700;
   color: var(--text-muted);
   border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
   transition: color 120ms ease, border-color 120ms ease;
+}
+
+@media (max-width: 640px) {
+  .camp-nav {
+    gap: var(--space-3);
+  }
 }
 
 .camp-nav a:hover {
