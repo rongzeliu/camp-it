@@ -1198,6 +1198,209 @@ code {
   }
 }
 
+/* Interactive Google Calendar-style Schedule Builder */
+.sched-dragging {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sched-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.sched-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  padding-bottom: var(--space-4);
+}
+
+.sched-board {
+  display: flex;
+}
+
+.sched-axis {
+  width: 4.25rem;
+  flex-shrink: 0;
+}
+
+.sched-axis-spacer {
+  height: 3.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.sched-axis-track {
+  position: relative;
+}
+
+.sched-axis-label {
+  position: absolute;
+  right: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.sched-col {
+  flex: 1 1 0;
+  min-width: 11.5rem;
+  border-left: 1px solid var(--border);
+}
+
+.sched-col-header {
+  height: 3.5rem;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.sched-col-heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sched-day-num {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  line-height: 1.2;
+}
+
+.sched-day-date {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sched-copy-btn {
+  min-height: 1.75rem;
+  padding: 2px var(--space-2);
+  font-size: 0.75rem;
+}
+
+.sched-track {
+  position: relative;
+}
+
+.sched-track-editable {
+  cursor: crosshair;
+}
+
+.sched-hour-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-bottom: 1px dashed var(--border);
+  pointer-events: none;
+}
+
+.sched-ghost {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-subtle);
+  border: 1px dashed var(--accent);
+  padding: 2px 6px;
+  z-index: 3;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.sched-ghost-time {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.sched-block {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  min-height: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent-subtle);
+  border: 1px solid var(--accent);
+  color: var(--text-primary);
+  padding: 4px 8px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  cursor: grab;
+  z-index: 2;
+}
+
+.sched-block:hover:not(:disabled) {
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+}
+
+.sched-block.selected {
+  border-width: 2px;
+  z-index: 4;
+}
+
+.sched-block.active-drag {
+  cursor: grabbing;
+  opacity: 0.92;
+  z-index: 6;
+  box-shadow: var(--shadow-overlay);
+}
+
+.sched-block.compact {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 2px 6px;
+}
+
+.sched-block-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.sched-block-meta {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.sched-resize-handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 7px;
+  cursor: ns-resize;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

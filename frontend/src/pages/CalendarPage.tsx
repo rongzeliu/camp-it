@@ -4,6 +4,7 @@ import {
   createTimeBlock,
   deleteTimeBlock,
   getCalendar,
+  getCamp,
   listBlockAssignments,
   listClasses,
   listMemberships,
@@ -16,15 +17,17 @@ import {
 } from "../api/client";
 import { BlockResources } from "../components/BlockResources";
 import { CampNav } from "../components/CampNav";
+import { InteractiveScheduleGrid } from "../components/InteractiveScheduleGrid";
 import { SubpageSkeleton } from "../components/PageSkeleton";
 import { LeaderOverridesPanel } from "../components/LeaderOverridesPanel";
 import { RoleScheduleView } from "../components/RoleScheduleView";
 import { RotationMatrix } from "../components/RotationMatrix";
-import { TimeGridView } from "../components/TimeGridView";
 import { getCampSession } from "../session";
+import { showToast } from "../toast";
 import type {
   BlockAssignment,
   Calendar,
+  Camp,
   CampClass,
   CampMembership,
   LeaderOverride,
@@ -32,11 +35,11 @@ import type {
   TimeBlock,
 } from "../types";
 
-type ScheduleView = "blocks" | "grid" | "matrix" | "class" | "station" | "overrides";
+type ScheduleView = "grid" | "blocks" | "matrix" | "class" | "station" | "overrides";
 
 function parseInitialView(raw: string | null): ScheduleView {
   if (
-    raw === "grid" ||
+    raw === "blocks" ||
     raw === "matrix" ||
     raw === "class" ||
     raw === "station" ||
@@ -44,7 +47,7 @@ function parseInitialView(raw: string | null): ScheduleView {
   ) {
     return raw;
   }
-  return "blocks";
+  return "grid";
 }
 
 function toDatetimeLocalValue(iso: string): string {
@@ -63,6 +66,7 @@ export function CalendarPage() {
   const canEditStructure = !(session && session.camp_id === cId && session.role !== "coord");
   const canAssignResponsible = !(session && session.camp_id === cId && session.role === "leader");
 
+  const [camp, setCamp] = useState<Camp | null>(null);
   const [calendar, setCalendar] = useState<Calendar | null>(null);
   const [blocks, setBlocks] = useState<TimeBlock[]>([]);
   const [classes, setClasses] = useState<CampClass[]>([]);
@@ -102,6 +106,7 @@ export function CalendarPage() {
 
     let cancelled = false;
     Promise.all([
+      getCamp(cId),
       getCalendar(cId, calId),
       listTimeBlocks(cId, calId),
       listClasses(cId),
@@ -112,6 +117,7 @@ export function CalendarPage() {
     ])
       .then(
         ([
+          campData,
           calendarData,
           blocksData,
           classesData,
@@ -121,6 +127,7 @@ export function CalendarPage() {
           overridesData,
         ]) => {
           if (cancelled) return;
+          setCamp(campData);
           setCalendar(calendarData);
           setBlocks(blocksData);
           setClasses(classesData);
@@ -320,6 +327,69 @@ export function CalendarPage() {
     );
   }
 
+  async function handleGridCreateBlock(data: {
+    title: string;
+    starts_at: string;
+    ends_at: string;
+    description: string | null;
+  }) {
+    const created = await createTimeBlock(cId, calId, data);
+    setBlocks((prev) => [...prev, created]);
+    showToast("Time block added");
+    return created;
+  }
+
+  async function handleGridUpdateBlock(
+    blockId: number,
+    data: {
+      title?: string;
+      starts_at?: string;
+      ends_at?: string;
+      description?: string | null;
+    },
+  ) {
+    const updated = await updateTimeBlock(cId, calId, blockId, data);
+    setBlocks((prev) => prev.map((b) => (b.id === blockId ? updated : b)));
+    showToast("Time block updated");
+    return updated;
+  }
+
+  async function handleGridDeleteBlock(blockId: number) {
+    await deleteTimeBlock(cId, calId, blockId);
+    setBlocks((prev) => prev.filter((b) => b.id !== blockId));
+    showToast("Time block deleted");
+  }
+
+  async function handleCopyDay(sourceDayKey: string, targetDayKeys: string[]): Promise<number> {
+    const pad2 = (n: number) => String(n).padStart(2, "0");
+    const dayBlocks = blocks.filter((b) => {
+      const d = new Date(b.starts_at);
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}` === sourceDayKey;
+    });
+    const createdAll: TimeBlock[] = [];
+    for (const targetKey of targetDayKeys) {
+      const [y, m, d] = targetKey.split("-").map(Number);
+      for (const src of dayBlocks) {
+        const s = new Date(src.starts_at);
+        const e = new Date(src.ends_at);
+        const created = await createTimeBlock(cId, calId, {
+          title: src.title,
+          starts_at: new Date(y, m - 1, d, s.getHours(), s.getMinutes(), 0).toISOString(),
+          ends_at: new Date(y, m - 1, d, e.getHours(), e.getMinutes(), 0).toISOString(),
+          description: src.description,
+        });
+        createdAll.push(created);
+      }
+    }
+    if (createdAll.length > 0) {
+      setBlocks((prev) => [...prev, ...createdAll]);
+      showToast(
+        `Copied ${dayBlocks.length} ${dayBlocks.length === 1 ? "block" : "blocks"} to ${targetDayKeys.length} ${targetDayKeys.length === 1 ? "day" : "days"}`,
+      );
+    }
+    return createdAll.length;
+  }
+
   if (isInvalidParams) return <main><p>Invalid camp or calendar ID.</p></main>;
   if (loading) return <SubpageSkeleton />;
   if (error) return <main><p style={{ color: "var(--danger)" }}>Error: {error}</p></main>;
@@ -400,8 +470,8 @@ export function CalendarPage() {
       >
         {(
           [
-            ["blocks", "Time Blocks"],
-            ["grid", "Time Grid"],
+            ["grid", "Time Blocks"],
+            ["blocks", "List View"],
             ["matrix", "Rotation Matrix"],
             ["class", "By Class"],
             ["station", "By Station"],
@@ -411,8 +481,13 @@ export function CalendarPage() {
           <button
             key={key}
             type="button"
+            className="btn-compact"
             onClick={() => setView(key)}
-            style={{ fontWeight: view === key ? "bold" : "normal" }}
+            style={{
+              borderColor: view === key ? "var(--accent)" : undefined,
+              background: view === key ? "var(--accent-subtle)" : undefined,
+              color: view === key ? "var(--accent)" : undefined,
+            }}
           >
             {label}
           </button>
@@ -655,13 +730,26 @@ export function CalendarPage() {
       )}
 
       {view === "grid" && (
-        <TimeGridView
+        <InteractiveScheduleGrid
           campId={cId}
           calendarId={calId}
+          campStartDate={camp?.start_date ?? ""}
+          campEndDate={camp?.end_date ?? ""}
           blocks={sortedBlocks}
           classes={classes}
           stations={stations}
+          memberships={memberships}
           assignments={assignments}
+          canEdit={canEditStructure}
+          canAssignResponsible={canAssignResponsible}
+          actorLeaderId={session?.leader_id ?? null}
+          onCreateBlock={handleGridCreateBlock}
+          onUpdateBlock={handleGridUpdateBlock}
+          onDeleteBlock={handleGridDeleteBlock}
+          onSetResponsible={(blockId, leaderId) =>
+            handleResponsibleChange(blockId, leaderId ? String(leaderId) : "")
+          }
+          onCopyDay={handleCopyDay}
         />
       )}
 

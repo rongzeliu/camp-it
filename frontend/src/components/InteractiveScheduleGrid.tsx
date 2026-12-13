@@ -1,0 +1,1022 @@
+import { useEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
+import type {
+  BlockAssignment,
+  CampClass,
+  CampMembership,
+  Station,
+  TimeBlock,
+} from "../types";
+import { BlockResources } from "./BlockResources";
+
+interface Props {
+  campId: number;
+  calendarId: number;
+  campStartDate: string;
+  campEndDate: string;
+  blocks: TimeBlock[];
+  classes: CampClass[];
+  stations: Station[];
+  memberships: CampMembership[];
+  assignments: BlockAssignment[];
+  canEdit: boolean;
+  canAssignResponsible: boolean;
+  actorLeaderId: number | null;
+  onCreateBlock: (data: {
+    title: string;
+    starts_at: string;
+    ends_at: string;
+    description: string | null;
+  }) => Promise<TimeBlock>;
+  onUpdateBlock: (
+    blockId: number,
+    data: {
+      title?: string;
+      starts_at?: string;
+      ends_at?: string;
+      description?: string | null;
+    },
+  ) => Promise<TimeBlock>;
+  onDeleteBlock: (blockId: number) => Promise<void>;
+  onSetResponsible: (blockId: number, leaderId: number | null) => Promise<void>;
+  onCopyDay: (sourceDayKey: string, targetDayKeys: string[]) => Promise<number>;
+}
+
+const START_HOUR = 7;
+const END_HOUR = 21;
+const TOTAL_HOURS = END_HOUR - START_HOUR;
+const PX_PER_HOUR = 64;
+const SNAP_MINUTES = 15;
+const GRID_HEIGHT = TOTAL_HOURS * PX_PER_HOUR;
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+function getLocalDayKey(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function buildDayKeys(startIso: string, endIso: string, blocks: TimeBlock[]): string[] {
+  const keys = new Set<string>();
+  const sParts = startIso.split("-").map(Number);
+  const eParts = endIso.split("-").map(Number);
+  if (sParts.length === 3 && eParts.length === 3) {
+    const cur = new Date(sParts[0], sParts[1] - 1, sParts[2]);
+    const end = new Date(eParts[0], eParts[1] - 1, eParts[2]);
+    let guard = 0;
+    while (cur <= end && guard < 31) {
+      keys.add(`${cur.getFullYear()}-${pad2(cur.getMonth() + 1)}-${pad2(cur.getDate())}`);
+      cur.setDate(cur.getDate() + 1);
+      guard += 1;
+    }
+  }
+  for (const b of blocks) {
+    keys.add(getLocalDayKey(b.starts_at));
+  }
+  if (keys.size === 0) {
+    const today = new Date();
+    keys.add(`${today.getFullYear()}-${pad2(today.getMonth() + 1)}-${pad2(today.getDate())}`);
+  }
+  return Array.from(keys).sort();
+}
+
+function formatHourLabel(hour: number): string {
+  const h = hour % 24;
+  if (h === 0) return "12 AM";
+  if (h < 12) return `${h} AM`;
+  if (h === 12) return "12 PM";
+  return `${h - 12} PM`;
+}
+
+function formatMinutesLabel(totalMinutes: number): string {
+  const clamped = Math.max(0, Math.min(24 * 60, totalMinutes));
+  const h24 = Math.floor(clamped / 60);
+  const m = clamped % 60;
+  const suffix = h24 >= 12 && h24 < 24 ? "PM" : "AM";
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h12}:${pad2(m)} ${suffix}`;
+}
+
+function minutesToLocalIso(dayKey: string, totalMinutes: number): string {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  const h = Math.floor(totalMinutes / 60);
+  const min = totalMinutes % 60;
+  return new Date(y, m - 1, d, h, min, 0).toISOString();
+}
+
+function localTimeToIso(dayKey: string, hhmm: string): string {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  const [h, min] = hhmm.split(":").map(Number);
+  return new Date(y, m - 1, d, h, min, 0).toISOString();
+}
+
+function isoToMinutes(iso: string): number {
+  const d = new Date(iso);
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+function snapMinutes(rawMinutes: number): number {
+  const snapped = Math.round(rawMinutes / SNAP_MINUTES) * SNAP_MINUTES;
+  return Math.max(START_HOUR * 60, Math.min(END_HOUR * 60, snapped));
+}
+
+function formatDayHeader(dayKey: string): string {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+type DragAction =
+  | {
+      kind: "create";
+      dayKey: string;
+      anchorMin: number;
+      currentMin: number;
+    }
+  | {
+      kind: "move";
+      block: TimeBlock;
+      originClientX: number;
+      originClientY: number;
+      offsetMin: number;
+      durationMin: number;
+      dayKey: string;
+      startMin: number;
+      moved: boolean;
+    }
+  | {
+      kind: "resize";
+      block: TimeBlock;
+      dayKey: string;
+      startMin: number;
+      endMin: number;
+    };
+
+export function InteractiveScheduleGrid({
+  campId,
+  calendarId,
+  campStartDate,
+  campEndDate,
+  blocks,
+  classes,
+  stations,
+  memberships,
+  assignments,
+  canEdit,
+  canAssignResponsible,
+  actorLeaderId,
+  onCreateBlock,
+  onUpdateBlock,
+  onDeleteBlock,
+  onSetResponsible,
+  onCopyDay,
+}: Props) {
+  const dayKeys = useMemo(
+    () => buildDayKeys(campStartDate, campEndDate, blocks),
+    [campStartDate, campEndDate, blocks],
+  );
+
+  const columnRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const [drag, setDrag] = useState<DragAction | null>(null);
+  const dragRef = useRef<DragAction | null>(null);
+
+  // Create modal state (opened after dragging on an empty slot)
+  const [draftCreate, setDraftCreate] = useState<{
+    dayKey: string;
+    startMin: number;
+    endMin: number;
+  } | null>(null);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftDesc, setDraftDesc] = useState("");
+  const [draftSaving, setDraftSaving] = useState(false);
+
+  // Selected block inspector / editor
+  const [selectedBlockId, setSelectedBlockId] = useState<number | null>(null);
+  const [editingDetails, setEditingDetails] = useState(false);
+  const [editTitle, setEditTitle] = useState("");
+  const [editStartTime, setEditStartTime] = useState("09:00");
+  const [editEndTime, setEditEndTime] = useState("10:00");
+  const [editDayKey, setEditDayKey] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+
+  // Copy day modal state
+  const [copySourceDay, setCopySourceDay] = useState<string | null>(null);
+  const [copyTargets, setCopyTargets] = useState<Set<string>>(new Set());
+  const [copying, setCopying] = useState(false);
+
+  const [gridError, setGridError] = useState<string | null>(null);
+
+  const classById = useMemo(() => new Map(classes.map((c) => [c.id, c.name])), [classes]);
+  const stationById = useMemo(() => new Map(stations.map((s) => [s.id, s.name])), [stations]);
+  const assignmentCounts = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const a of assignments) {
+      counts.set(a.time_block_id, (counts.get(a.time_block_id) ?? 0) + 1);
+    }
+    return counts;
+  }, [assignments]);
+
+  const blocksByDay = useMemo(() => {
+    const map = new Map<string, TimeBlock[]>();
+    for (const key of dayKeys) map.set(key, []);
+    for (const b of blocks) {
+      const k = getLocalDayKey(b.starts_at);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k)!.push(b);
+    }
+    return map;
+  }, [dayKeys, blocks]);
+
+  useEffect(() => {
+    dragRef.current = drag;
+  }, [drag]);
+
+  function clientYToMinutes(dayKey: string, clientY: number): number {
+    const el = columnRefs.current.get(dayKey);
+    if (!el) return START_HOUR * 60;
+    const rect = el.getBoundingClientRect();
+    const relY = clientY - rect.top;
+    const rawMin = START_HOUR * 60 + (relY / PX_PER_HOUR) * 60;
+    return snapMinutes(rawMin);
+  }
+
+  function findDayKeyAtClientX(clientX: number, fallback: string): string {
+    for (const [key, el] of columnRefs.current.entries()) {
+      const rect = el.getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right) {
+        return key;
+      }
+    }
+    return fallback;
+  }
+
+  useEffect(() => {
+    if (!drag) return;
+
+    function handlePointerMove(e: PointerEvent) {
+      const cur = dragRef.current;
+      if (!cur) return;
+
+      if (cur.kind === "create") {
+        const nextMin = clientYToMinutes(cur.dayKey, e.clientY);
+        if (nextMin !== cur.currentMin) {
+          const updated: DragAction = { ...cur, currentMin: nextMin };
+          dragRef.current = updated;
+          setDrag(updated);
+        }
+        return;
+      }
+
+      if (cur.kind === "move") {
+        const dist = Math.hypot(e.clientX - cur.originClientX, e.clientY - cur.originClientY);
+        const moved = cur.moved || dist > 5;
+        if (!moved) return;
+
+        const targetDay = findDayKeyAtClientX(e.clientX, cur.dayKey);
+        const pointerMin = clientYToMinutes(targetDay, e.clientY);
+        const rawStart = snapMinutes(pointerMin - cur.offsetMin);
+        const maxStart = END_HOUR * 60 - cur.durationMin;
+        const startMin = Math.max(START_HOUR * 60, Math.min(maxStart, rawStart));
+        const updated: DragAction = { ...cur, dayKey: targetDay, startMin, moved: true };
+        dragRef.current = updated;
+        setDrag(updated);
+        return;
+      }
+
+      if (cur.kind === "resize") {
+        const pointerMin = clientYToMinutes(cur.dayKey, e.clientY);
+        const endMin = Math.max(cur.startMin + SNAP_MINUTES, Math.min(END_HOUR * 60, pointerMin));
+        if (endMin !== cur.endMin) {
+          const updated: DragAction = { ...cur, endMin };
+          dragRef.current = updated;
+          setDrag(updated);
+        }
+      }
+    }
+
+    async function handlePointerUp() {
+      const cur = dragRef.current;
+      dragRef.current = null;
+      setDrag(null);
+      if (!cur) return;
+
+      if (cur.kind === "create") {
+        const startMin = Math.min(cur.anchorMin, cur.currentMin);
+        const endMin = Math.max(
+          startMin + SNAP_MINUTES,
+          Math.max(cur.anchorMin, cur.currentMin) === startMin
+            ? startMin + 45
+            : Math.max(cur.anchorMin, cur.currentMin),
+        );
+        const clampedEnd = Math.min(END_HOUR * 60, endMin);
+        setDraftCreate({ dayKey: cur.dayKey, startMin, endMin: clampedEnd });
+        setDraftTitle("");
+        setDraftDesc("");
+        setGridError(null);
+        return;
+      }
+
+      if (cur.kind === "move") {
+        if (!cur.moved) {
+          setSelectedBlockId((prev) => (prev === cur.block.id ? null : cur.block.id));
+          setEditingDetails(false);
+          return;
+        }
+        const newStart = minutesToLocalIso(cur.dayKey, cur.startMin);
+        const newEnd = minutesToLocalIso(cur.dayKey, cur.startMin + cur.durationMin);
+        try {
+          setGridError(null);
+          await onUpdateBlock(cur.block.id, { starts_at: newStart, ends_at: newEnd });
+        } catch (err) {
+          setGridError(err instanceof Error ? err.message : "Failed to move block");
+        }
+        return;
+      }
+
+      if (cur.kind === "resize") {
+        const newEnd = minutesToLocalIso(cur.dayKey, cur.endMin);
+        try {
+          setGridError(null);
+          await onUpdateBlock(cur.block.id, { ends_at: newEnd });
+        } catch (err) {
+          setGridError(err instanceof Error ? err.message : "Failed to resize block");
+        }
+      }
+    }
+
+    window.addEventListener("pointermove", handlePointerMove);
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerUp);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerUp);
+    };
+  }, [drag !== null, onUpdateBlock]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function handleTrackPointerDown(dayKey: string, e: React.PointerEvent<HTMLDivElement>) {
+    if (!canEdit || e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("button")) return;
+    e.preventDefault();
+    const anchorMin = clientYToMinutes(dayKey, e.clientY);
+    const next: DragAction = {
+      kind: "create",
+      dayKey,
+      anchorMin,
+      currentMin: anchorMin,
+    };
+    dragRef.current = next;
+    setDrag(next);
+  }
+
+  function handleBlockPointerDown(block: TimeBlock, e: React.PointerEvent<HTMLButtonElement>) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    if (!canEdit) {
+      setSelectedBlockId((prev) => (prev === block.id ? null : block.id));
+      setEditingDetails(false);
+      return;
+    }
+    e.preventDefault();
+    const dayKey = getLocalDayKey(block.starts_at);
+    const startMin = isoToMinutes(block.starts_at);
+    const endMin = isoToMinutes(block.ends_at);
+    const durationMin = Math.max(SNAP_MINUTES, endMin - startMin);
+    const pointerMin = clientYToMinutes(dayKey, e.clientY);
+    const offsetMin = Math.max(0, Math.min(durationMin, pointerMin - startMin));
+    const next: DragAction = {
+      kind: "move",
+      block,
+      originClientX: e.clientX,
+      originClientY: e.clientY,
+      offsetMin,
+      durationMin,
+      dayKey,
+      startMin,
+      moved: false,
+    };
+    dragRef.current = next;
+    setDrag(next);
+  }
+
+  function handleResizePointerDown(block: TimeBlock, e: React.PointerEvent<HTMLDivElement>) {
+    if (!canEdit || e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const dayKey = getLocalDayKey(block.starts_at);
+    const startMin = isoToMinutes(block.starts_at);
+    const endMin = Math.max(startMin + SNAP_MINUTES, isoToMinutes(block.ends_at));
+    const next: DragAction = {
+      kind: "resize",
+      block,
+      dayKey,
+      startMin,
+      endMin,
+    };
+    dragRef.current = next;
+    setDrag(next);
+  }
+
+  async function handleCreateSubmit(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!draftCreate || !draftTitle.trim()) return;
+    setDraftSaving(true);
+    setGridError(null);
+    try {
+      await onCreateBlock({
+        title: draftTitle.trim(),
+        starts_at: minutesToLocalIso(draftCreate.dayKey, draftCreate.startMin),
+        ends_at: minutesToLocalIso(draftCreate.dayKey, draftCreate.endMin),
+        description: draftDesc.trim() ? draftDesc.trim() : null,
+      });
+      setDraftCreate(null);
+      setDraftTitle("");
+      setDraftDesc("");
+    } catch (err) {
+      setGridError(err instanceof Error ? err.message : "Failed to create block");
+    } finally {
+      setDraftSaving(false);
+    }
+  }
+
+  function openCopyDialog(dayKey: string) {
+    setCopySourceDay(dayKey);
+    setCopyTargets(new Set());
+  }
+
+  async function handleConfirmCopy() {
+    if (!copySourceDay || copyTargets.size === 0) return;
+    setCopying(true);
+    setGridError(null);
+    try {
+      await onCopyDay(copySourceDay, Array.from(copyTargets).sort());
+      setCopySourceDay(null);
+      setCopyTargets(new Set());
+    } catch (err) {
+      setGridError(err instanceof Error ? err.message : "Failed to copy day");
+    } finally {
+      setCopying(false);
+    }
+  }
+
+  const selectedBlock = blocks.find((b) => b.id === selectedBlockId) ?? null;
+  const selectedAssignments = selectedBlock
+    ? assignments.filter((a) => a.time_block_id === selectedBlock.id)
+    : [];
+
+  function startEditingSelected(block: TimeBlock) {
+    const sMin = isoToMinutes(block.starts_at);
+    const eMin = isoToMinutes(block.ends_at);
+    setEditDayKey(getLocalDayKey(block.starts_at));
+    setEditTitle(block.title);
+    setEditStartTime(`${pad2(Math.floor(sMin / 60))}:${pad2(sMin % 60)}`);
+    setEditEndTime(`${pad2(Math.floor(eMin / 60))}:${pad2(eMin % 60)}`);
+    setEditDesc(block.description ?? "");
+    setEditingDetails(true);
+  }
+
+  async function handleSaveDetails(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!selectedBlock) return;
+    setGridError(null);
+    try {
+      await onUpdateBlock(selectedBlock.id, {
+        title: editTitle.trim(),
+        starts_at: localTimeToIso(editDayKey, editStartTime),
+        ends_at: localTimeToIso(editDayKey, editEndTime),
+        description: editDesc.trim() ? editDesc.trim() : null,
+      });
+      setEditingDetails(false);
+    } catch (err) {
+      setGridError(err instanceof Error ? err.message : "Failed to save changes");
+    }
+  }
+
+  return (
+    <section className={drag ? "sched-dragging" : undefined}>
+      <div className="sched-toolbar">
+        <div>
+          <h2 style={{ margin: 0 }}>Schedule Builder</h2>
+          <p className="muted" style={{ fontSize: "0.875rem", margin: "4px 0 0" }}>
+            {canEdit
+              ? "Drag on any day to add a block. Drag blocks to move, drag the bottom edge to resize, or click to inspect."
+              : "Click any block to inspect details, rotations, and resources."}
+          </p>
+        </div>
+      </div>
+
+      {gridError && <p style={{ color: "var(--danger)", marginBottom: "12px" }}>{gridError}</p>}
+
+      <div className="sched-scroll">
+        <div
+          className="sched-board"
+          style={{ minWidth: dayKeys.length > 1 ? `${dayKeys.length * 12 + 4.5}rem` : "100%" }}
+        >
+          {/* Time Axis */}
+          <div className="sched-axis">
+            <div className="sched-axis-spacer" />
+            <div className="sched-axis-track" style={{ height: `${GRID_HEIGHT}px` }}>
+              {Array.from({ length: TOTAL_HOURS + 1 }, (_, i) => (
+                <div
+                  key={START_HOUR + i}
+                  className="sched-axis-label"
+                  style={{ top: `${i * PX_PER_HOUR - 8}px` }}
+                >
+                  {formatHourLabel(START_HOUR + i)}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Day Columns */}
+          {dayKeys.map((dayKey, dayIndex) => {
+            const dayBlocks = blocksByDay.get(dayKey) ?? [];
+            const createPreview =
+              drag?.kind === "create" && drag.dayKey === dayKey
+                ? {
+                    startMin: Math.min(drag.anchorMin, drag.currentMin),
+                    endMin: Math.max(
+                      Math.min(drag.anchorMin, drag.currentMin) + SNAP_MINUTES,
+                      Math.max(drag.anchorMin, drag.currentMin),
+                    ),
+                  }
+                : null;
+
+            return (
+              <div key={dayKey} className="sched-col">
+                <div className="sched-col-header">
+                  <div className="sched-col-heading">
+                    <span className="sched-day-num">Day {dayIndex + 1}</span>
+                    <span className="sched-day-date">{formatDayHeader(dayKey)}</span>
+                  </div>
+                  {canEdit && dayBlocks.length > 0 && dayKeys.length > 1 && (
+                    <button
+                      type="button"
+                      className="btn-compact btn-ghost sched-copy-btn"
+                      onClick={() => openCopyDialog(dayKey)}
+                    >
+                      Copy day
+                    </button>
+                  )}
+                </div>
+
+                <div
+                  ref={(el) => {
+                    if (el) columnRefs.current.set(dayKey, el);
+                    else columnRefs.current.delete(dayKey);
+                  }}
+                  className={canEdit ? "sched-track sched-track-editable" : "sched-track"}
+                  style={{ height: `${GRID_HEIGHT}px` }}
+                  onPointerDown={(e) => handleTrackPointerDown(dayKey, e)}
+                >
+                  {Array.from({ length: TOTAL_HOURS }, (_, i) => (
+                    <div
+                      key={i}
+                      className="sched-hour-line"
+                      style={{ top: `${i * PX_PER_HOUR}px`, height: `${PX_PER_HOUR}px` }}
+                    />
+                  ))}
+
+                  {/* Drag-to-create ghost block */}
+                  {createPreview && (
+                    <div
+                      className="sched-ghost"
+                      style={{
+                        top: `${((createPreview.startMin - START_HOUR * 60) / 60) * PX_PER_HOUR}px`,
+                        height: `${Math.max(
+                          16,
+                          ((createPreview.endMin - createPreview.startMin) / 60) * PX_PER_HOUR - 2,
+                        )}px`,
+                      }}
+                    >
+                      <span className="sched-ghost-time">
+                        {formatMinutesLabel(createPreview.startMin)} –{" "}
+                        {formatMinutesLabel(createPreview.endMin)}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Render blocks (including active move target on this day) */}
+                  {blocks
+                    .filter((block) => {
+                      if (drag?.kind === "move" && drag.moved && drag.block.id === block.id) {
+                        return drag.dayKey === dayKey;
+                      }
+                      return getLocalDayKey(block.starts_at) === dayKey;
+                    })
+                    .map((block) => {
+                      let startMin = isoToMinutes(block.starts_at);
+                      let endMin = isoToMinutes(block.ends_at);
+                      const isMovingThis =
+                        drag?.kind === "move" && drag.moved && drag.block.id === block.id;
+                      const isResizingThis = drag?.kind === "resize" && drag.block.id === block.id;
+
+                      if (isMovingThis) {
+                        startMin = drag.startMin;
+                        endMin = drag.startMin + drag.durationMin;
+                      } else if (isResizingThis) {
+                        endMin = drag.endMin;
+                      }
+
+                      const topPx = ((startMin - START_HOUR * 60) / 60) * PX_PER_HOUR;
+                      const heightPx = Math.max(20, ((endMin - startMin) / 60) * PX_PER_HOUR - 2);
+                      const isCompact = heightPx < 42;
+                      const isSelected = block.id === selectedBlockId;
+                      const count = assignmentCounts.get(block.id) ?? 0;
+
+                      return (
+                        <button
+                          key={block.id}
+                          type="button"
+                          className={`sched-block${isSelected ? " selected" : ""}${
+                            isMovingThis || isResizingThis ? " active-drag" : ""
+                          }${isCompact ? " compact" : ""}`}
+                          style={{
+                            top: `${topPx}px`,
+                            height: `${heightPx}px`,
+                          }}
+                          title={`${block.title} (${formatMinutesLabel(startMin)} – ${formatMinutesLabel(endMin)})`}
+                          onPointerDown={(e) => handleBlockPointerDown(block, e)}
+                        >
+                          <span className="sched-block-title">{block.title}</span>
+                          <span className="sched-block-meta">
+                            {formatMinutesLabel(startMin)} – {formatMinutesLabel(endMin)}
+                            {!isCompact && count > 0 ? ` · ${count} assigned` : ""}
+                          </span>
+                          {canEdit && (
+                            <div
+                              className="sched-resize-handle"
+                              aria-label={`Resize ${block.title}`}
+                              onPointerDown={(e) => handleResizePointerDown(block, e)}
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Selected Block Inspector Modal */}
+      {selectedBlock && (
+        <div
+          className="confirm-backdrop"
+          role="presentation"
+          onClick={() => {
+            setSelectedBlockId(null);
+            setEditingDetails(false);
+          }}
+        >
+          <div
+            className="confirm-dialog"
+            style={{ maxWidth: "540px", maxHeight: "85vh", overflowY: "auto" }}
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedBlock.title}
+            onClick={(e) => e.stopPropagation()}
+          >
+          {editingDetails ? (
+            <form onSubmit={handleSaveDetails} className="form-stack">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <h3 style={{ margin: 0 }}>Edit Time Block</h3>
+                <button
+                  type="button"
+                  className="btn-compact btn-ghost"
+                  onClick={() => setEditingDetails(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+              <input
+                aria-label="Block title"
+                placeholder="Block title"
+                value={editTitle}
+                onChange={(e) => setEditTitle(e.target.value)}
+                required
+              />
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                <select
+                  aria-label="Day"
+                  value={editDayKey}
+                  onChange={(e) => setEditDayKey(e.target.value)}
+                >
+                  {dayKeys.map((k, idx) => (
+                    <option key={k} value={k}>
+                      Day {idx + 1} · {formatDayHeader(k)}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="time"
+                  aria-label="Start time"
+                  value={editStartTime}
+                  onChange={(e) => setEditStartTime(e.target.value)}
+                  required
+                />
+                <input
+                  type="time"
+                  aria-label="End time"
+                  value={editEndTime}
+                  onChange={(e) => setEditEndTime(e.target.value)}
+                  required
+                />
+              </div>
+              <input
+                aria-label="Description"
+                placeholder="Description (optional)"
+                value={editDesc}
+                onChange={(e) => setEditDesc(e.target.value)}
+              />
+              <div style={{ display: "flex", gap: "8px" }}>
+                <button type="submit" className="btn-compact">
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                  gap: "12px",
+                  flexWrap: "wrap",
+                }}
+              >
+                <div>
+                  <h3 style={{ margin: 0 }}>{selectedBlock.title}</h3>
+                  <p className="muted" style={{ margin: "4px 0 0", fontSize: "0.875rem" }}>
+                    {formatDayHeader(getLocalDayKey(selectedBlock.starts_at))} ·{" "}
+                    {formatMinutesLabel(isoToMinutes(selectedBlock.starts_at))} –{" "}
+                    {formatMinutesLabel(isoToMinutes(selectedBlock.ends_at))}
+                  </p>
+                </div>
+                <div className="row-actions">
+                  {canEdit && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-compact"
+                        onClick={() => startEditingSelected(selectedBlock)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-compact btn-ghost"
+                        style={{ color: "var(--danger)" }}
+                        onClick={async () => {
+                          await onDeleteBlock(selectedBlock.id);
+                          setSelectedBlockId(null);
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-compact btn-ghost"
+                    onClick={() => setSelectedBlockId(null)}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+
+              {selectedBlock.description && (
+                <p style={{ marginTop: "12px" }}>{selectedBlock.description}</p>
+              )}
+
+              {memberships.length > 0 && (
+                <div
+                  style={{
+                    marginTop: "12px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "8px",
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span className="muted" style={{ fontSize: "0.875rem" }}>
+                    Responsible:
+                  </span>
+                  <select
+                    aria-label={`Responsible leader for ${selectedBlock.title}`}
+                    value={selectedBlock.responsible_leader_id ?? ""}
+                    disabled={!canAssignResponsible}
+                    onChange={(e) =>
+                      onSetResponsible(
+                        selectedBlock.id,
+                        e.target.value ? Number(e.target.value) : null,
+                      )
+                    }
+                  >
+                    <option value="">Unassigned</option>
+                    {memberships.map((m) => (
+                      <option key={m.leader_id} value={m.leader_id}>
+                        {m.leader_name} ({m.role})
+                      </option>
+                    ))}
+                  </select>
+                  {canAssignResponsible &&
+                    actorLeaderId !== null &&
+                    selectedBlock.responsible_leader_id !== actorLeaderId && (
+                      <button
+                        type="button"
+                        className="btn-compact"
+                        onClick={() => onSetResponsible(selectedBlock.id, actorLeaderId)}
+                      >
+                        Claim
+                      </button>
+                    )}
+                </div>
+              )}
+
+              {selectedAssignments.length > 0 && (
+                <div style={{ marginTop: "12px" }}>
+                  <strong>Rotations</strong>
+                  <ul>
+                    {selectedAssignments.map((a) => (
+                      <li key={`${a.time_block_id}:${a.class_id}`}>
+                        {classById.get(a.class_id) ?? `Class #${a.class_id}`} →{" "}
+                        {stationById.get(a.station_id) ?? `Station #${a.station_id}`}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              <div style={{ marginTop: "12px" }}>
+                <BlockResources
+                  campId={campId}
+                  calendarId={calendarId}
+                  blockId={selectedBlock.id}
+                />
+              </div>
+            </>
+          )}
+          </div>
+        </div>
+      )}
+
+      {/* Drag-to-Create Modal */}
+      {draftCreate && (
+        <div
+          className="confirm-backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!draftSaving) setDraftCreate(null);
+          }}
+        >
+          <div
+            className="confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="New time block"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="confirm-title">Add Time Block</h2>
+            <p className="muted confirm-desc" style={{ marginBottom: "16px" }}>
+              {formatDayHeader(draftCreate.dayKey)} · {formatMinutesLabel(draftCreate.startMin)} –{" "}
+              {formatMinutesLabel(draftCreate.endMin)}
+            </p>
+            <form onSubmit={handleCreateSubmit} className="form-stack">
+              <input
+                autoFocus
+                placeholder="Block title"
+                value={draftTitle}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                required
+              />
+              <input
+                placeholder="Description (optional)"
+                value={draftDesc}
+                onChange={(e) => setDraftDesc(e.target.value)}
+              />
+              <div className="confirm-actions" style={{ marginTop: "8px" }}>
+                <button
+                  type="button"
+                  className="btn-compact"
+                  disabled={draftSaving}
+                  onClick={() => setDraftCreate(null)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn-compact btn-primary" disabled={draftSaving}>
+                  {draftSaving ? "Saving..." : "Add Block"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Copy Day Modal */}
+      {copySourceDay && (
+        <div
+          className="confirm-backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!copying) setCopySourceDay(null);
+          }}
+        >
+          <div
+            className="confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Copy day schedule"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="confirm-title">Copy {formatDayHeader(copySourceDay)}</h2>
+            <p className="muted confirm-desc" style={{ marginBottom: "12px" }}>
+              Copy {(blocksByDay.get(copySourceDay) ?? []).length}{" "}
+              {(blocksByDay.get(copySourceDay) ?? []).length === 1 ? "block" : "blocks"} to:
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "16px" }}>
+              {dayKeys
+                .filter((k) => k !== copySourceDay)
+                .map((k) => {
+                  const dayIdx = dayKeys.indexOf(k);
+                  const checked = copyTargets.has(k);
+                  return (
+                    <label
+                      key={k}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "8px",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        style={{ minHeight: "auto", width: "16px", height: "16px", margin: 0 }}
+                        onChange={() => {
+                          setCopyTargets((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(k)) next.delete(k);
+                            else next.add(k);
+                            return next;
+                          });
+                        }}
+                      />
+                      <span>
+                        Day {dayIdx + 1} · {formatDayHeader(k)}
+                      </span>
+                    </label>
+                  );
+                })}
+            </div>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "8px",
+                flexWrap: "wrap",
+              }}
+            >
+              <button
+                type="button"
+                className="btn-compact btn-ghost"
+                onClick={() =>
+                  setCopyTargets(new Set(dayKeys.filter((k) => k !== copySourceDay)))
+                }
+              >
+                Select all
+              </button>
+              <div className="confirm-actions">
+                <button
+                  type="button"
+                  className="btn-compact"
+                  disabled={copying}
+                  onClick={() => setCopySourceDay(null)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-compact btn-primary"
+                  disabled={copying || copyTargets.size === 0}
+                  onClick={handleConfirmCopy}
+                >
+                  {copying ? "Copying..." : "Copy blocks"}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
