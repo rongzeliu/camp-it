@@ -253,7 +253,7 @@ export function LeaderboardPage() {
                     }}
                   >
                     {segments.map((seg) => {
-                      const widthPct = (seg.value / maxPoints) * 100;
+                      const widthPct = (seg.value / maxPoints) * 80;
                       return (
                         <div
                           key={seg.key}
