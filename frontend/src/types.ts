@@ -205,6 +205,31 @@ export interface AiStatusResponse {
   model: string;
 }
 
+export type AiImportedGroupKind = "class" | "station" | "general";
+
+export interface AiImportedLeader {
+  full_name: string;
+  role: MembershipRole;
+}
+
+export interface AiImportedGroup {
+  name: string;
+  kind: AiImportedGroupKind;
+  leaders: AiImportedLeader[];
+}
+
+export interface AiImageImportResponse {
+  summary: string;
+  groups: AiImportedGroup[];
+}
+
+export interface AiApplyStructureResponse {
+  classes_created: number;
+  stations_created: number;
+  teams_created: number;
+  leaders_added: number;
+}
+
 // Points & Leaderboard
 export interface PointEvent {
   id: number;

@@ -404,6 +404,39 @@ class AiStatusResponse(BaseModel):
     model: str
 
 
+class AiImageImportRequest(BaseModel):
+    image_base64: str
+    mime_type: Literal["image/png", "image/jpeg", "image/webp"] = "image/png"
+    instructions: str | None = Field(default=None, max_length=500)
+
+
+class AiImportedLeader(BaseModel):
+    full_name: str = Field(max_length=120)
+    role: MembershipRole = "leader"
+
+
+class AiImportedGroup(BaseModel):
+    name: str = Field(max_length=120)
+    kind: Literal["class", "station", "general"]
+    leaders: list[AiImportedLeader] = []
+
+
+class AiImageImportResponse(BaseModel):
+    summary: str
+    groups: list[AiImportedGroup]
+
+
+class AiApplyStructureRequest(BaseModel):
+    groups: list[AiImportedGroup]
+
+
+class AiApplyStructureResponse(BaseModel):
+    classes_created: int
+    stations_created: int
+    teams_created: int
+    leaders_added: int
+
+
 # Points & Leaderboard
 class PointEventResponse(BaseModel):
     id: int

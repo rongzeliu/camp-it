@@ -66,7 +66,7 @@ export function RosterSection({ campId, teams }: Props) {
   const [bulkDistribute, setBulkDistribute] = useState(true);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
-  const [aiModel, setAiModel] = useState("gemini-3.8-flash");
+  const [aiModel, setAiModel] = useState("gemini-3.5-flash");
   const [aiInstructions, setAiInstructions] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [aiSummary, setAiSummary] = useState<string | null>(null);

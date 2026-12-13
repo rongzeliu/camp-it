@@ -1,5 +1,8 @@
 import { getCampSession } from "../session";
 import type {
+  AiApplyStructureResponse,
+  AiImageImportResponse,
+  AiImportedGroup,
   AiRosterPlanResponse,
   AiStatusResponse,
   Camp,
@@ -497,6 +500,30 @@ export function aiPlanRoster(
   return apiFetch<AiRosterPlanResponse>(`/camps/${campId}/memberships/ai-plan`, {
     method: "POST",
     body: JSON.stringify(data),
+  });
+}
+
+export function aiImportStructureImage(
+  campId: number,
+  data: {
+    image_base64: string;
+    mime_type: "image/png" | "image/jpeg" | "image/webp";
+    instructions?: string | null;
+  },
+): Promise<AiImageImportResponse> {
+  return apiFetch<AiImageImportResponse>(`/camps/${campId}/memberships/ai-import-image`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export function aiApplyCampStructure(
+  campId: number,
+  groups: AiImportedGroup[],
+): Promise<AiApplyStructureResponse> {
+  return apiFetch<AiApplyStructureResponse>(`/camps/${campId}/memberships/ai-apply-structure`, {
+    method: "POST",
+    body: JSON.stringify({ groups }),
   });
 }
 

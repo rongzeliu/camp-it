@@ -15,6 +15,7 @@ import { ClassesSection } from "../components/ClassesSection";
 import { DateRangeField } from "../components/DateRangeField";
 import { CampDetailSkeleton } from "../components/PageSkeleton";
 import { RosterSection } from "../components/RosterSection";
+import { ScreenshotImportModal } from "../components/ScreenshotImportModal";
 import { StationsSection } from "../components/StationsSection";
 import { TeamsSection } from "../components/TeamsSection";
 import { formatDateRange } from "../dates";
@@ -45,6 +46,8 @@ export function CampDetailPage() {
   const [editEnd, setEditEnd] = useState("");
   const [editIncludeWeekends, setEditIncludeWeekends] = useState(true);
   const [editCampError, setEditCampError] = useState<string | null>(null);
+  const [rosterVersion, setRosterVersion] = useState(0);
+  const [importModalOpen, setImportModalOpen] = useState(false);
 
   const id = Number(campId);
   const isInvalidId = !campId || Number.isNaN(id);
@@ -245,9 +248,18 @@ export function CampDetailPage() {
               </button>
             </div>
           </div>
-          <button type="button" className="btn-compact" onClick={startEditingCamp}>
-            Edit Camp
-          </button>
+          <div className="row-actions" style={{ flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn-compact btn-primary"
+              onClick={() => setImportModalOpen(true)}
+            >
+              Import from Screenshot
+            </button>
+            <button type="button" className="btn-compact" onClick={startEditingCamp}>
+              Edit Camp
+            </button>
+          </div>
         </div>
       )}
 
@@ -301,7 +313,7 @@ export function CampDetailPage() {
           onDeleted={(teamId) => setTeams((prev) => prev.filter((t) => t.id !== teamId))}
         />
 
-        <RosterSection campId={camp.id} teams={teams} />
+        <RosterSection key={rosterVersion} campId={camp.id} teams={teams} />
 
         <section>
           <h2>Google Drive Sync Folder</h2>
@@ -368,6 +380,22 @@ export function CampDetailPage() {
           )}
         </section>
       </div>
+      <ScreenshotImportModal
+        campId={camp.id}
+        open={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        onImported={async () => {
+          const [classData, stationData, teamData] = await Promise.all([
+            listClasses(camp.id),
+            listStations(camp.id),
+            listTeams(camp.id),
+          ]);
+          setClasses(classData);
+          setStations(stationData);
+          setTeams(teamData);
+          setRosterVersion((v) => v + 1);
+        }}
+      />
     </main>
   );
 }

@@ -4,7 +4,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash"
 
 
 class GeminiConfigError(RuntimeError):
@@ -152,4 +152,152 @@ def plan_roster_with_gemini(
         "summary": str(parsed.get("summary", "")).strip()[:300]
         or f"Planned {len(cleaned_assignments)} leader assignments.",
         "assignments": cleaned_assignments,
+    }
+
+
+def parse_camp_structure_from_image(
+    image_base64: str,
+    mime_type: str,
+    instructions: str | None = None,
+) -> dict[str, Any]:
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    if not api_key:
+        raise GeminiConfigError(
+            "GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY to backend/.env locally or Vercel Environment Variables in production."
+        )
+
+    model = get_gemini_model()
+    endpoint = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        f"?key={api_key}"
+    )
+
+    system_prompt = (
+        "You are a camp setup assistant. Inspect the uploaded roster/spreadsheet image and "
+        "extract every group (column or section) and the leaders listed under it.\n"
+        "Classification rules:\n"
+        "1. kind='class': Camper grade/age groups or cabins (e.g. JK/SK, Gr 1, Gr 2-3, Gr 3-4, Gr 5-6, LiT, cabins). "
+        "If a column has a theme title above a grade label (e.g. 'Curious Clues' above 'JK/SK (18)'), "
+        "combine them cleanly as 'Curious Clues (JK/SK)' (omit camper headcount numbers like '(18)').\n"
+        "2. kind='station': Activity rotation stations (e.g. A&C, M&S, Games, Cultural Centre, Archery, Crafts, Canoeing).\n"
+        "3. kind='general': Support or operations teams that campers do not rotate through (e.g. GM, Kitchen, Bible Speakers, A/V, Logistics, First Aid).\n"
+        "4. Under each group, list every real person's full name. Ignore non-person placeholders such as '(and others)', 'TBD', or blank cells.\n"
+        "5. Default leader role to 'leader' unless explicitly marked as 'coord' or 'csj'."
+    )
+
+    user_text = (
+        f"Additional coordinator instructions: {instructions.strip()}"
+        if instructions and instructions.strip()
+        else "Extract all classes, stations, general teams, and their assigned leaders from this screenshot."
+    )
+
+    body = {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {"text": user_text},
+                    {
+                        "inlineData": {
+                            "mimeType": mime_type,
+                            "data": image_base64,
+                        }
+                    },
+                ],
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.1,
+            "responseMimeType": "application/json",
+            "responseSchema": {
+                "type": "OBJECT",
+                "properties": {
+                    "summary": {"type": "STRING"},
+                    "groups": {
+                        "type": "ARRAY",
+                        "items": {
+                            "type": "OBJECT",
+                            "properties": {
+                                "name": {"type": "STRING"},
+                                "kind": {
+                                    "type": "STRING",
+                                    "enum": ["class", "station", "general"],
+                                },
+                                "leaders": {
+                                    "type": "ARRAY",
+                                    "items": {
+                                        "type": "OBJECT",
+                                        "properties": {
+                                            "full_name": {"type": "STRING"},
+                                            "role": {
+                                                "type": "STRING",
+                                                "enum": ["leader", "csj", "coord"],
+                                            },
+                                        },
+                                        "required": ["full_name", "role"],
+                                    },
+                                },
+                            },
+                            "required": ["name", "kind", "leaders"],
+                        },
+                    },
+                },
+                "required": ["summary", "groups"],
+            },
+        },
+    }
+
+    req = urllib.request.Request(
+        endpoint,
+        data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=55) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = ""
+        try:
+            err_body = json.loads(exc.read().decode("utf-8"))
+            detail = err_body.get("error", {}).get("message", "")
+        except Exception:
+            detail = exc.reason or ""
+        raise GeminiRequestError(
+            f"Gemini API error ({exc.code}): {detail or 'request failed'}"
+        ) from exc
+    except Exception as exc:
+        raise GeminiRequestError(f"Failed to contact Gemini API: {exc}") from exc
+
+    try:
+        text = payload["candidates"][0]["content"]["parts"][0]["text"]
+        parsed = json.loads(text)
+    except Exception as exc:
+        raise GeminiRequestError("Gemini API returned an unexpected response format.") from exc
+
+    cleaned_groups: list[dict[str, Any]] = []
+    for g in parsed.get("groups", []):
+        name = str(g.get("name", "")).strip()[:120]
+        if not name:
+            continue
+        kind = g.get("kind", "general")
+        if kind not in ("class", "station", "general"):
+            kind = "general"
+        leaders: list[dict[str, str]] = []
+        for item in g.get("leaders", []):
+            full_name = str(item.get("full_name", "")).strip()[:120]
+            if not full_name:
+                continue
+            role = item.get("role", "leader")
+            if role not in ("leader", "csj", "coord"):
+                role = "leader"
+            leaders.append({"full_name": full_name, "role": role})
+        cleaned_groups.append({"name": name, "kind": kind, "leaders": leaders})
+
+    return {
+        "summary": str(parsed.get("summary", "")).strip()[:300]
+        or f"Extracted {len(cleaned_groups)} groups from screenshot.",
+        "groups": cleaned_groups,
     }
