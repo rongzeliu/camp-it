@@ -4,7 +4,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 
 class GeminiConfigError(RuntimeError):
