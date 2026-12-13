@@ -4,7 +4,7 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 
 
 class GeminiConfigError(RuntimeError):
@@ -70,6 +70,7 @@ def plan_roster_with_gemini(
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
         "generationConfig": {
             "temperature": 0.2,
+            "thinkingConfig": {"thinkingLevel": "LOW"},
             "responseMimeType": "application/json",
             "responseSchema": {
                 "type": "OBJECT",
@@ -105,7 +106,7 @@ def plan_roster_with_gemini(
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=55) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = ""
