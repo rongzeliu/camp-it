@@ -1,4 +1,5 @@
 import { Routes, Route } from "react-router-dom";
+import { Analytics } from "@vercel/analytics/react";
 import { AppHeader } from "./components/AppHeader";
 import { ToastHost } from "./components/ToastHost";
 import { BreakUiLab } from "./dev/BreakUiLab";
@@ -27,6 +28,7 @@ function App() {
         {import.meta.env.DEV && <Route path="/dev/break-ui" element={<BreakUiLab />} />}
       </Routes>
       <ToastHost />
+      <Analytics />
     </>
   );
 }
