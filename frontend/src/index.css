@@ -34,24 +34,26 @@
   --radius-md: 6px;
   --radius-lg: 8px;
 
-  /* Strict 4px/8px spacing scale */
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-6: 24px;
-  --space-8: 32px;
-  --space-12: 48px;
-  --space-16: 64px;
+  /* Strict 4px/8px spacing scale (rem-based so UI scales smoothly across monitors) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
 
   /* Elevation (floating overlays only) */
   --shadow-overlay: 0 8px 24px rgba(26, 25, 24, 0.1), 0 1px 3px rgba(26, 25, 24, 0.06);
 
-  /* Typography (2 fonts max) */
+  /* Typography (2 fonts max, fluid root size for phone -> laptop -> wide monitor) */
   --font-sans: "Nunito", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  font: 14px/1.55 var(--font-sans);
+  font-size: clamp(15px, 0.45vw + 13px, 18px);
+  line-height: 1.55;
+  font-family: var(--font-sans);
   color-scheme: light dark;
   color: var(--text-primary);
   background: var(--bg);
@@ -202,7 +204,7 @@ body {
 }
 
 .app-header-inner {
-  max-width: 1080px;
+  max-width: min(82rem, 92vw);
   margin: 0 auto;
   padding: var(--space-3) var(--space-6);
   display: flex;
@@ -218,7 +220,7 @@ body {
   gap: var(--space-2);
   color: var(--text-primary);
   font-weight: 800;
-  font-size: 1.15rem;
+  font-size: 1.25rem;
   letter-spacing: -0.02em;
   text-decoration: none;
   flex-shrink: 0;
@@ -339,7 +341,7 @@ body {
 
 /* Main container */
 main {
-  max-width: 1080px;
+  max-width: min(82rem, 92vw);
   margin: 0 auto;
   padding: var(--space-8) var(--space-6) var(--space-16);
 }
@@ -406,17 +408,17 @@ h3 {
 }
 
 h1 {
-  font-size: 1.75rem;
+  font-size: 2rem;
   margin: 0 0 var(--space-2);
 }
 
 h2 {
-  font-size: 1.05rem;
+  font-size: 1.2rem;
   margin: 0 0 var(--space-3);
 }
 
 h3 {
-  font-size: 0.95rem;
+  font-size: 1.05rem;
   margin: 0 0 var(--space-2);
 }
 
@@ -543,7 +545,7 @@ button {
 input,
 select {
   padding: var(--space-2) var(--space-3);
-  min-height: 36px;
+  min-height: 2.75rem;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-primary);
@@ -591,12 +593,12 @@ select:disabled {
 
 button {
   padding: var(--space-2) var(--space-4);
-  min-height: 36px;
+  min-height: 2.75rem;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-primary);
   font-weight: 700;
-  font-size: 0.875rem;
+  font-size: 0.95rem;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -631,9 +633,9 @@ button[type="submit"]:hover:not(:disabled),
 }
 
 .btn-compact {
-  min-height: 32px;
+  min-height: 2.25rem;
   padding: var(--space-1) var(--space-3);
-  font-size: 0.825rem;
+  font-size: 0.875rem;
 }
 
 .btn-danger {
@@ -789,7 +791,7 @@ li {
 }
 
 .camp-card-title {
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 700;
   color: var(--text-primary);
   overflow-wrap: anywhere;
@@ -804,7 +806,7 @@ li {
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
-  font-size: 0.825rem;
+  font-size: 0.9rem;
   color: var(--text-muted);
 }
 
@@ -908,7 +910,7 @@ code {
   grid-template-columns: 1fr 1px 1fr;
   align-items: center;
   padding: 0;
-  min-height: 48px;
+  min-height: 3.25rem;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -982,7 +984,7 @@ code {
 
 .drp-months {
   display: grid;
-  grid-template-columns: repeat(2, 252px);
+  grid-template-columns: repeat(2, 17.5rem);
   gap: var(--space-6);
 }
 
@@ -1058,7 +1060,7 @@ code {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 36px;
+  height: 2.5rem;
 }
 
 .drp-cell.drp-in-range {
@@ -1103,8 +1105,8 @@ code {
 .drp-day-btn {
   position: relative;
   z-index: 1;
-  width: 36px;
-  height: 36px;
+  width: 2.5rem;
+  height: 2.5rem;
   min-height: 0;
   padding: 0;
   border: 1px solid transparent;
