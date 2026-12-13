@@ -12,6 +12,7 @@ import {
 import { CalendarsSection } from "../components/CalendarsSection";
 import { CampNav } from "../components/CampNav";
 import { ClassesSection } from "../components/ClassesSection";
+import { DateRangeField } from "../components/DateRangeField";
 import { CampDetailSkeleton } from "../components/PageSkeleton";
 import { RosterSection } from "../components/RosterSection";
 import { StationsSection } from "../components/StationsSection";
@@ -96,6 +97,10 @@ export function CampDetailPage() {
   async function handleCloneCamp(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!camp) return;
+    if (!cloneStart || !cloneEnd) {
+      setCloneError("Select start and end dates.");
+      return;
+    }
     setCloneError(null);
     try {
       const created = await cloneCamp(camp.id, {
@@ -127,6 +132,10 @@ export function CampDetailPage() {
   async function handleSaveCamp(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!camp) return;
+    if (!editStart || !editEnd) {
+      setEditCampError("Select start and end dates.");
+      return;
+    }
     setEditCampError(null);
     try {
       const updated = await updateCamp(camp.id, {
@@ -159,7 +168,7 @@ export function CampDetailPage() {
       {editingCamp ? (
         <section>
           <h2>Edit Camp Details</h2>
-          <form onSubmit={handleSaveCamp} style={{ display: "flex", gap: "0.5rem" }}>
+          <form onSubmit={handleSaveCamp} style={{ display: "flex", gap: "8px", alignItems: "center" }}>
             <input
               aria-label="Edit camp name"
               value={editName}
@@ -172,19 +181,14 @@ export function CampDetailPage() {
               onChange={(e) => setEditCode(e.target.value)}
               required
             />
-            <input
-              type="date"
-              aria-label="Edit start date"
-              value={editStart}
-              onChange={(e) => setEditStart(e.target.value)}
-              required
-            />
-            <input
-              type="date"
-              aria-label="Edit end date"
-              value={editEnd}
-              onChange={(e) => setEditEnd(e.target.value)}
-              required
+            <DateRangeField
+              startDate={editStart}
+              endDate={editEnd}
+              onChange={(s, e) => {
+                setEditStart(s);
+                setEditEnd(e);
+                if (s && e) setEditCampError(null);
+              }}
             />
             <button type="submit">Save</button>
             <button type="button" onClick={() => setEditingCamp(false)}>
@@ -308,7 +312,7 @@ export function CampDetailPage() {
           <p className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.75rem" }}>
             Create a new camp with all calendars, classes, stations, and teams pre-copied.
           </p>
-          <form onSubmit={handleCloneCamp} style={{ display: "flex", gap: "0.5rem" }}>
+          <form onSubmit={handleCloneCamp} className="form-stack">
             <input
               placeholder="New camp name"
               value={cloneName}
@@ -321,19 +325,14 @@ export function CampDetailPage() {
               onChange={(e) => setCloneCode(e.target.value)}
               required
             />
-            <input
-              type="date"
-              aria-label="New camp start date"
-              value={cloneStart}
-              onChange={(e) => setCloneStart(e.target.value)}
-              required
-            />
-            <input
-              type="date"
-              aria-label="New camp end date"
-              value={cloneEnd}
-              onChange={(e) => setCloneEnd(e.target.value)}
-              required
+            <DateRangeField
+              startDate={cloneStart}
+              endDate={cloneEnd}
+              onChange={(s, e) => {
+                setCloneStart(s);
+                setCloneEnd(e);
+                if (s && e) setCloneError(null);
+              }}
             />
             <button type="submit">Duplicate Camp</button>
           </form>
