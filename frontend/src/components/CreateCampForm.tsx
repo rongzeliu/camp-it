@@ -120,7 +120,7 @@ export function CreateCampForm({ onCreated }: Props) {
 
         {pickerOpen && (
           <div className="drp-popover" role="dialog" aria-label="Select camp dates">
-            <DateRangePicker value={range} onChange={handleRangeChange} minNights={1} />
+            <DateRangePicker value={range} onChange={handleRangeChange} minDays={1} />
           </div>
         )}
       </div>

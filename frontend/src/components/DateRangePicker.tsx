@@ -6,7 +6,7 @@ export interface DateRangeValue {
 }
 
 export interface DateRangeChange extends DateRangeValue {
-  nights: number;
+  days: number;
 }
 
 export interface DateRangePickerProps {
@@ -16,8 +16,8 @@ export interface DateRangePickerProps {
   minDate?: Date;
   maxDate?: Date;
   disabledDates?: Date[] | ((date: Date) => boolean);
-  minNights?: number;
-  maxNights?: number;
+  minDays?: number;
+  maxDays?: number;
 }
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -102,8 +102,8 @@ export function DateRangePicker({
   minDate,
   maxDate,
   disabledDates,
-  minNights = 1,
-  maxNights,
+  minDays = 1,
+  maxDays,
 }: DateRangePickerProps) {
   const isControlled = value !== undefined;
   const [internalValue, setInternalValue] = useState<DateRangeValue>(() => ({
@@ -189,34 +189,34 @@ export function DateRangePicker({
       if (!isControlled) {
         setInternalValue(next);
       }
-      const nights = startDate && endDate ? Math.max(0, diffDays(startDate, endDate)) : 0;
-      onChange?.({ startDate, endDate, nights });
+      const days = startDate && endDate ? Math.max(0, diffDays(startDate, endDate)) + 1 : 0;
+      onChange?.({ startDate, endDate, days });
     },
     [isControlled, onChange],
   );
 
   const computeOrderedRange = useCallback(
-    (a: Date, b: Date): { start: Date; end: Date; nights: number } => {
+    (a: Date, b: Date): { start: Date; end: Date; days: number } => {
       const clamped = clampTargetAcrossDisabled(a, b);
       if (clamped.getTime() < a.getTime()) {
-        return { start: clamped, end: a, nights: diffDays(clamped, a) };
+        return { start: clamped, end: a, days: diffDays(clamped, a) + 1 };
       }
-      return { start: a, end: clamped, nights: diffDays(a, clamped) };
+      return { start: a, end: clamped, days: diffDays(a, clamped) + 1 };
     },
     [clampTargetAcrossDisabled],
   );
 
   const getLimitViolation = useCallback(
-    (nights: number): string | null => {
-      if (nights < minNights) {
-        return `Minimum stay is ${minNights} ${minNights === 1 ? "night" : "nights"}`;
+    (days: number): string | null => {
+      if (days < minDays) {
+        return `Minimum length is ${minDays} ${minDays === 1 ? "day" : "days"}`;
       }
-      if (maxNights !== undefined && nights > maxNights) {
-        return `Maximum stay is ${maxNights} ${maxNights === 1 ? "night" : "nights"}`;
+      if (maxDays !== undefined && days > maxDays) {
+        return `Maximum length is ${maxDays} ${maxDays === 1 ? "day" : "days"}`;
       }
       return null;
     },
-    [minNights, maxNights],
+    [minDays, maxDays],
   );
 
   // Sync ref for global pointerup listener
@@ -243,8 +243,8 @@ export function DateRangePicker({
       setDragMoved(false);
 
       if (state.dragMoved && !isSameDay(anchor, target)) {
-        const { start, end, nights } = computeOrderedRange(anchor, target);
-        if (!getLimitViolation(nights)) {
+        const { start, end, days } = computeOrderedRange(anchor, target);
+        if (!getLimitViolation(days)) {
           emitRange(start, end);
         } else {
           emitRange(anchor, null);
@@ -255,15 +255,15 @@ export function DateRangePicker({
       // Single click release (no drag across cells)
       if (state.hadOpenStart && currentRange.startDate && !currentRange.endDate) {
         if (isSameDay(currentRange.startDate, anchor)) {
-          if (minNights === 0) {
+          if (minDays <= 1) {
             emitRange(anchor, anchor);
           } else {
             emitRange(anchor, null);
           }
           return;
         }
-        const { start, end, nights } = computeOrderedRange(currentRange.startDate, anchor);
-        if (!getLimitViolation(nights)) {
+        const { start, end, days } = computeOrderedRange(currentRange.startDate, anchor);
+        if (!getLimitViolation(days)) {
           emitRange(start, end);
         } else {
           emitRange(anchor, null);
@@ -286,7 +286,7 @@ export function DateRangePicker({
     computeOrderedRange,
     getLimitViolation,
     emitRange,
-    minNights,
+    minDays,
   ]);
 
   function handleDayPointerDown(date: Date, e: React.PointerEvent<HTMLButtonElement>) {
@@ -327,8 +327,8 @@ export function DateRangePicker({
       emitRange(date, null);
       return;
     }
-    const { start, end, nights } = computeOrderedRange(currentRange.startDate, date);
-    if (!getLimitViolation(nights)) {
+    const { start, end, days } = computeOrderedRange(currentRange.startDate, date);
+    if (!getLimitViolation(days)) {
       emitRange(start, end);
     } else {
       emitRange(date, null);
@@ -373,56 +373,56 @@ export function DateRangePicker({
     if (isDragging && dragAnchor) {
       const target = hoverDate ?? dragAnchor;
       if (dragMoved && !isSameDay(dragAnchor, target)) {
-        const { start, end, nights } = computeOrderedRange(dragAnchor, target);
+        const { start, end, days } = computeOrderedRange(dragAnchor, target);
         return {
           start,
           end,
-          nights,
+          days,
           isPreview: true,
-          violation: getLimitViolation(nights),
+          violation: getLimitViolation(days),
         };
       }
       if (hadOpenStart && currentRange.startDate && !currentRange.endDate) {
-        const { start, end, nights } = computeOrderedRange(currentRange.startDate, dragAnchor);
+        const { start, end, days } = computeOrderedRange(currentRange.startDate, dragAnchor);
         return {
           start,
           end,
-          nights,
+          days,
           isPreview: true,
-          violation: getLimitViolation(nights),
+          violation: getLimitViolation(days),
         };
       }
-      return { start: dragAnchor, end: null, nights: 0, isPreview: true, violation: null };
+      return { start: dragAnchor, end: null, days: 0, isPreview: true, violation: null };
     }
 
     if (currentRange.startDate && !currentRange.endDate && hoverDate) {
       if (!isSameDay(currentRange.startDate, hoverDate)) {
-        const { start, end, nights } = computeOrderedRange(currentRange.startDate, hoverDate);
+        const { start, end, days } = computeOrderedRange(currentRange.startDate, hoverDate);
         return {
           start,
           end,
-          nights,
+          days,
           isPreview: true,
-          violation: getLimitViolation(nights),
+          violation: getLimitViolation(days),
         };
       }
       return {
         start: currentRange.startDate,
         end: null,
-        nights: 0,
+        days: 0,
         isPreview: false,
         violation: null,
       };
     }
 
-    const nights =
+    const days =
       currentRange.startDate && currentRange.endDate
-        ? Math.max(0, diffDays(currentRange.startDate, currentRange.endDate))
+        ? Math.max(0, diffDays(currentRange.startDate, currentRange.endDate)) + 1
         : 0;
     return {
       start: currentRange.startDate,
       end: currentRange.endDate,
-      nights,
+      days,
       isPreview: false,
       violation: null,
     };
@@ -571,9 +571,11 @@ export function DateRangePicker({
 
   const summaryText = useMemo(() => {
     if (displayState.start && displayState.end) {
-      const rangeLabel = `${shortDateFmt.format(displayState.start)} – ${shortDateFmt.format(displayState.end)}`;
-      const nightWord = displayState.nights === 1 ? "night" : "nights";
-      return `${rangeLabel} · ${displayState.nights} ${nightWord}`;
+      const rangeLabel = isSameDay(displayState.start, displayState.end)
+        ? shortDateFmt.format(displayState.start)
+        : `${shortDateFmt.format(displayState.start)} – ${shortDateFmt.format(displayState.end)}`;
+      const dayWord = displayState.days === 1 ? "day" : "days";
+      return `${rangeLabel} · ${displayState.days} ${dayWord}`;
     }
     if (displayState.start) {
       return `${shortDateFmt.format(displayState.start)} – Select end date`;
