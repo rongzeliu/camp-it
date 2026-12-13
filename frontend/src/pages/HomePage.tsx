@@ -108,7 +108,7 @@ export function HomePage() {
           <section>
             <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginBottom: "12px" }}>
               <h2 style={{ margin: 0 }}>Active Camps</h2>
-              <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: "0.875rem" }}>
+              <span className="muted" style={{ fontVariantNumeric: "tabular-nums", fontSize: "0.95rem", fontWeight: 700 }}>
                 {camps.length}
               </span>
             </div>
