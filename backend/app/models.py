@@ -1,3 +1,4 @@
+import json
 from sqlalchemy import Column, Integer, BigInteger, Text, Date, DateTime, ForeignKey, Boolean
 from sqlalchemy import func
 from app.database import Base
@@ -21,6 +22,15 @@ class Calendar(Base):
     name = Column(Text, nullable = False)
     day_start_time = Column(Text, nullable = False, server_default = "08:30", default = "08:30")
     day_end_time = Column(Text, nullable = False, server_default = "16:30", default = "16:30")
+    special_days_json = Column("special_days", Text, nullable = False, server_default = "{}", default = "{}")
+
+    @property
+    def special_days(self) -> dict[str, str]:
+        try:
+            parsed = json.loads(self.special_days_json or "{}")
+            return parsed if isinstance(parsed, dict) else {}
+        except Exception:
+            return {}
 
 class Leader(Base):
     __tablename__ = "leader"

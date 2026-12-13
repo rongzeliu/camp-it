@@ -4,6 +4,7 @@ import type { BlockAssignment, CampClass, Station, TimeBlock } from "../types";
 interface Props {
   mode: "class" | "station";
   initialTargetId?: string | null;
+  nowMs?: number;
   blocks: TimeBlock[];
   classes: CampClass[];
   stations: Station[];
@@ -24,6 +25,7 @@ function formatRange(startsAt: string, endsAt: string): string {
 export function RoleScheduleView({
   mode,
   initialTargetId,
+  nowMs,
   blocks,
   classes,
   stations,
@@ -39,17 +41,21 @@ export function RoleScheduleView({
 
   if (options.length === 0) {
     return (
-      <p>
+      <p className="muted">
         Add at least one {mode === "class" ? "class" : "station"} on the camp page to use this view.
       </p>
     );
   }
   if (blocks.length === 0) {
-    return <p>No time blocks yet.</p>;
+    return <p className="muted">No time blocks yet.</p>;
   }
 
   const stationById = new Map(stations.map((s) => [s.id, s.name]));
   const classById = new Map(classes.map((c) => [c.id, c.name]));
+  const nextUpcomingId =
+    nowMs !== undefined
+      ? blocks.find((b) => new Date(b.starts_at).getTime() > nowMs)?.id ?? null
+      : null;
 
   return (
     <section style={{ marginTop: "1.5rem" }}>
@@ -72,6 +78,21 @@ export function RoleScheduleView({
 
       <ul>
         {blocks.map((block) => {
+          const isCurrent =
+            nowMs !== undefined &&
+            new Date(block.starts_at).getTime() <= nowMs &&
+            nowMs < new Date(block.ends_at).getTime();
+          const isNext = !isCurrent && block.id === nextUpcomingId;
+          const rowStyle = isCurrent
+            ? {
+                marginBottom: "0.75rem",
+                padding: "10px 12px",
+                background: "var(--accent-subtle)",
+                border: "1px solid var(--accent)",
+                borderRadius: "var(--radius-md)",
+              }
+            : { marginBottom: "0.75rem" };
+
           if (mode === "class") {
             const match = assignments.find(
               (a) => a.time_block_id === block.id && a.class_id === activeId,
@@ -81,7 +102,17 @@ export function RoleScheduleView({
               : "Whole camp / Unassigned";
 
             return (
-              <li key={block.id} style={{ marginBottom: "0.75rem" }}>
+              <li key={block.id} style={rowStyle}>
+                {isCurrent && (
+                  <span className="meta-tag accent" style={{ marginRight: "8px" }}>
+                    Currently
+                  </span>
+                )}
+                {isNext && (
+                  <span className="meta-tag" style={{ marginRight: "8px" }}>
+                    Up Next
+                  </span>
+                )}
                 <strong>{block.title}</strong> ({formatRange(block.starts_at, block.ends_at)}) —{" "}
                 <span>{location}</span>
               </li>
@@ -93,7 +124,17 @@ export function RoleScheduleView({
             .map((a) => classById.get(a.class_id) ?? `Class #${a.class_id}`);
 
           return (
-            <li key={block.id} style={{ marginBottom: "0.75rem" }}>
+            <li key={block.id} style={rowStyle}>
+              {isCurrent && (
+                <span className="meta-tag accent" style={{ marginRight: "8px" }}>
+                  Currently
+                </span>
+              )}
+              {isNext && (
+                <span className="meta-tag" style={{ marginRight: "8px" }}>
+                  Up Next
+                </span>
+              )}
               <strong>{block.title}</strong> ({formatRange(block.starts_at, block.ends_at)}) —{" "}
               {arriving.length === 0 ? (
                 <span className="muted">No classes scheduled</span>

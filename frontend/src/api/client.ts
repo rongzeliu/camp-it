@@ -1,5 +1,7 @@
 import { getCampSession } from "../session";
 import type {
+  AiRosterPlanResponse,
+  AiStatusResponse,
   Camp,
   CampCreate,
   CampUpdate,
@@ -7,6 +9,7 @@ import type {
   LeaderCreate,
   Calendar,
   CalendarCreate,
+  CalendarUpdate,
   TimeBlock,
   TimeBlockCreate,
   TimeBlockUpdate,
@@ -164,7 +167,7 @@ export function createCalendar(
 export function updateCalendar(
   campId: number,
   calendarId: number,
-  data: Partial<CalendarCreate>,
+  data: CalendarUpdate,
 ): Promise<Calendar> {
   return apiFetch<Calendar>(`/camps/${campId}/calendars/${calendarId}`, {
     method: "PUT",
@@ -481,6 +484,20 @@ export function deleteMembership(
     `/camps/${campId}/memberships/${leaderId}`,
     { method: "DELETE" },
   );
+}
+
+export function getAiRosterStatus(campId: number): Promise<AiStatusResponse> {
+  return apiFetch<AiStatusResponse>(`/camps/${campId}/memberships/ai-status`);
+}
+
+export function aiPlanRoster(
+  campId: number,
+  data: { raw_text: string; instructions?: string | null },
+): Promise<AiRosterPlanResponse> {
+  return apiFetch<AiRosterPlanResponse>(`/camps/${campId}/memberships/ai-plan`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
 }
 
 // Points & Leaderboard

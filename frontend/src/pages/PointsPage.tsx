@@ -22,6 +22,9 @@ import type {
   TimeBlock,
 } from "../types";
 
+const numFmt = new Intl.NumberFormat();
+const LEDGER_PAGE_SIZE = 50;
+
 export function PointsPage() {
   const { campId } = useParams();
   const id = Number(campId);
@@ -45,6 +48,7 @@ export function PointsPage() {
   const [amount, setAmount] = useState("10");
   const [reason, setReason] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [visibleLedgerCount, setVisibleLedgerCount] = useState(LEDGER_PAGE_SIZE);
 
   useEffect(() => {
     if (isInvalidId) return;
@@ -183,6 +187,7 @@ export function PointsPage() {
           />
           <input
             placeholder="Reason"
+            maxLength={500}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             disabled={!canAward}
@@ -193,20 +198,28 @@ export function PointsPage() {
           </button>
         </form>
         {!canAward && (
-          <p>Add at least one class and one leader in the camp roster before awarding points.</p>
+          <p className="muted">Add at least one class and one leader in the camp roster before awarding points.</p>
         )}
-        {formError && <p style={{ color: "red" }}>{formError}</p>}
+        {formError && <p style={{ color: "var(--danger)" }}>{formError}</p>}
       </section>
 
       <section style={{ marginTop: "2rem" }}>
         <h2>Current Standings</h2>
         {leaderboard.length === 0 ? (
-          <p>No classes yet.</p>
+          <p className="muted">No classes yet.</p>
         ) : (
           <ol>
             {leaderboard.map((entry) => (
-              <li key={entry.class_id} style={{ marginBottom: "0.35rem" }}>
-                <strong>{entry.class_name}</strong>: {entry.total_points} pts
+              <li
+                key={entry.class_id}
+                style={{
+                  marginBottom: "0.35rem",
+                  overflowWrap: "anywhere",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                <strong>{entry.class_name}</strong>: {numFmt.format(entry.total_points)}{" "}
+                {Math.abs(entry.total_points) === 1 ? "pt" : "pts"}
               </li>
             ))}
           </ol>
@@ -216,24 +229,48 @@ export function PointsPage() {
       <section style={{ marginTop: "2rem" }}>
         <h2>Points Ledger</h2>
         {events.length === 0 ? (
-          <p>No point events yet.</p>
+          <p className="muted">No point events yet.</p>
         ) : (
-          <ul>
-            {events.map((ev) => (
-              <li key={ev.id} style={{ marginBottom: "0.4rem" }}>
-                <strong>{ev.class_name}</strong>{" "}
-                <span style={{ color: ev.amount > 0 ? "var(--success)" : "var(--danger)", fontWeight: 700 }}>
-                  {ev.amount > 0 ? `+${ev.amount}` : ev.amount}
-                </span>{" "}
-                — {ev.reason} (by {ev.awarded_by_name},{" "}
-                {new Date(ev.created_at).toLocaleString([], {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
-                )
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul>
+              {events.slice(0, visibleLedgerCount).map((ev) => (
+                <li
+                  key={ev.id}
+                  style={{
+                    marginBottom: "0.4rem",
+                    overflowWrap: "anywhere",
+                  }}
+                >
+                  <strong>{ev.class_name}</strong>{" "}
+                  <span
+                    style={{
+                      color: ev.amount > 0 ? "var(--success)" : "var(--danger)",
+                      fontWeight: 700,
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    {ev.amount > 0 ? `+${numFmt.format(ev.amount)}` : numFmt.format(ev.amount)}
+                  </span>{" "}
+                  — {ev.reason} (by {ev.awarded_by_name},{" "}
+                  {new Date(ev.created_at).toLocaleString([], {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })}
+                  )
+                </li>
+              ))}
+            </ul>
+            {events.length > visibleLedgerCount && (
+              <button
+                type="button"
+                className="btn-compact"
+                style={{ marginTop: "8px" }}
+                onClick={() => setVisibleLedgerCount((c) => c + LEDGER_PAGE_SIZE)}
+              >
+                Show more ({events.length - visibleLedgerCount} remaining)
+              </button>
+            )}
+          </>
         )}
       </section>
     </main>

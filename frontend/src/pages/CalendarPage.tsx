@@ -337,6 +337,14 @@ export function CalendarPage() {
     showToast("Calendar hours updated");
   }
 
+  async function handleUpdateSpecialDays(specialDays: Record<string, string>) {
+    const updated = await updateCalendar(cId, calId, {
+      special_days: specialDays,
+    });
+    setCalendar(updated);
+    showToast("Special event days updated");
+  }
+
   async function handleGridCreateBlock(data: {
     title: string;
     starts_at: string;
@@ -416,6 +424,46 @@ export function CalendarPage() {
   });
   const nextBlock = sortedBlocks.find((b) => new Date(b.starts_at).getTime() > nowMs);
 
+  const stationNameById = new Map(stations.map((s) => [s.id, s.name]));
+  const classNameById = new Map(classes.map((c) => [c.id, c.name]));
+
+  function getPersonalContext(block: TimeBlock | undefined): string | null {
+    if (!block || !session || session.camp_id !== cId) return null;
+    const override = overrides.find(
+      (o) => o.time_block_id === block.id && o.leader_id === session.leader_id,
+    );
+    if (override) {
+      const target =
+        override.station_name ??
+        (override.station_id ? stationNameById.get(override.station_id) : null);
+      if (target) return `Override: ${target}`;
+      if (override.note) return `Override: ${override.note}`;
+    }
+    if (session.class_id !== null) {
+      const match = assignments.find(
+        (a) => a.time_block_id === block.id && a.class_id === session.class_id,
+      );
+      if (match) {
+        return `Station: ${stationNameById.get(match.station_id) ?? `#${match.station_id}`}`;
+      }
+    }
+    if (session.station_id !== null) {
+      const arriving = assignments
+        .filter((a) => a.time_block_id === block.id && a.station_id === session.station_id)
+        .map((a) => classNameById.get(a.class_id) ?? `Class #${a.class_id}`);
+      if (arriving.length > 0) {
+        return `Hosting: ${arriving.join(", ")}`;
+      }
+    }
+    return null;
+  }
+
+  const currentPersonal = getPersonalContext(currentBlock);
+  const nextPersonal = getPersonalContext(nextBlock);
+  const currentMinsLeft = currentBlock
+    ? Math.max(1, Math.ceil((new Date(currentBlock.ends_at).getTime() - nowMs) / 60000))
+    : null;
+
   return (
     <main>
       <CampNav campId={cId} calendarId={calId} />
@@ -439,36 +487,44 @@ export function CalendarPage() {
       {(currentBlock || nextBlock) && (
         <section
           aria-label="Live schedule status"
-          style={{
-            display: "flex",
-            gap: "24px",
-            flexWrap: "wrap",
-            alignItems: "center",
-          }}
+          className="currently-banner"
         >
           {currentBlock && (
-            <div>
-              <strong>NOW:</strong> {currentBlock.title}{" "}
-              <span style={{ color: "var(--text-muted)" }}>
-                (until{" "}
-                {new Date(currentBlock.ends_at).toLocaleTimeString([], {
-                  timeStyle: "short",
-                })}
-                )
-              </span>
+            <div className="currently-row">
+              <span className="meta-tag accent">Currently</span>
+              <div className="currently-main">
+                <strong>{currentBlock.title}</strong>
+                {currentPersonal && (
+                  <span className="currently-detail"> · {currentPersonal}</span>
+                )}
+                <span className="muted currently-time">
+                  {" "}
+                  · {currentMinsLeft} min left (until{" "}
+                  {new Date(currentBlock.ends_at).toLocaleTimeString([], {
+                    timeStyle: "short",
+                  })}
+                  )
+                </span>
+              </div>
             </div>
           )}
           {nextBlock && (
-            <div>
-              <strong>UP NEXT:</strong> {nextBlock.title}{" "}
-              <span style={{ color: "var(--text-muted)" }}>
-                (
-                {new Date(nextBlock.starts_at).toLocaleString([], {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                })}
-                )
-              </span>
+            <div className="currently-row">
+              <span className="meta-tag">Up Next</span>
+              <div className="currently-main">
+                <strong>{nextBlock.title}</strong>
+                {nextPersonal && (
+                  <span className="currently-detail"> · {nextPersonal}</span>
+                )}
+                <span className="muted currently-time">
+                  {" "}
+                  ·{" "}
+                  {new Date(nextBlock.starts_at).toLocaleString([], {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })}
+                </span>
+              </div>
             </div>
           )}
         </section>
@@ -748,6 +804,8 @@ export function CalendarPage() {
           includeWeekends={camp?.include_weekends ?? true}
           dayStartTime={calendar.day_start_time}
           dayEndTime={calendar.day_end_time}
+          specialDays={calendar.special_days ?? {}}
+          nowMs={nowMs}
           blocks={sortedBlocks}
           classes={classes}
           stations={stations}
@@ -757,6 +815,7 @@ export function CalendarPage() {
           canAssignResponsible={canAssignResponsible}
           actorLeaderId={session?.leader_id ?? null}
           onUpdateHours={handleUpdateCalendarHours}
+          onUpdateSpecialDays={handleUpdateSpecialDays}
           onCreateBlock={handleGridCreateBlock}
           onUpdateBlock={handleGridUpdateBlock}
           onDeleteBlock={handleGridDeleteBlock}
@@ -775,6 +834,7 @@ export function CalendarPage() {
           classes={classes}
           stations={stations}
           assignments={assignments}
+          specialDays={calendar.special_days ?? {}}
           onUpsert={handleUpsertAssignment}
           onDelete={handleDeleteAssignment}
         />
@@ -784,6 +844,7 @@ export function CalendarPage() {
         <RoleScheduleView
           mode={view}
           initialTargetId={initialTargetId}
+          nowMs={nowMs}
           blocks={sortedBlocks}
           classes={classes}
           stations={stations}

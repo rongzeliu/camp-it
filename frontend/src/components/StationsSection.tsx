@@ -63,6 +63,7 @@ export function StationsSection({
       <form onSubmit={handleSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
         <input
           placeholder="Station name"
+          maxLength={120}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
@@ -83,6 +84,7 @@ export function StationsSection({
                 >
                   <input
                     aria-label="Rename station"
+                    maxLength={120}
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
                     required

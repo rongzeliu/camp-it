@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { deleteBlockAssignment, upsertBlockAssignment } from "../api/client";
+import { showToast } from "../toast";
 import type { BlockAssignment, CampClass, Station, TimeBlock } from "../types";
 
 interface Props {
@@ -9,8 +10,26 @@ interface Props {
   classes: CampClass[];
   stations: Station[];
   assignments: BlockAssignment[];
+  specialDays?: Record<string, string>;
   onUpsert: (assignment: BlockAssignment) => void;
   onDelete: (blockId: number, classId: number) => void;
+}
+
+function getLocalDayKey(iso: string): string {
+  const d = new Date(iso);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function formatDayTab(dayKey: string): string {
+  const [y, m, d] = dayKey.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString([], {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
 }
 
 export function RotationMatrix({
@@ -20,27 +39,66 @@ export function RotationMatrix({
   classes,
   stations,
   assignments,
+  specialDays = {},
   onUpsert,
   onDelete,
 }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [overriddenRows, setOverriddenRows] = useState<Record<number, string>>({});
+  const [selectedDay, setSelectedDay] = useState<string>("all");
+  const [selectedBlockIds, setSelectedBlockIds] = useState<Set<number>>(new Set());
+  const [autoRotating, setAutoRotating] = useState(false);
 
   if (blocks.length === 0) {
-    return <p>Add at least one time block to build the station rotation matrix.</p>;
+    return <p className="muted">Add at least one time block to build the station rotation matrix.</p>;
   }
   if (classes.length === 0 || stations.length === 0) {
     return (
-      <p>
+      <p className="muted">
         Add at least one class and one station on the camp page before assigning rotations.
       </p>
     );
   }
 
+  const sortedBlocks = [...blocks].sort(
+    (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
+  );
+  const dayKeys = Array.from(new Set(sortedBlocks.map((b) => getLocalDayKey(b.starts_at)))).sort();
+  const activeDay = selectedDay !== "all" && dayKeys.includes(selectedDay) ? selectedDay : "all";
+  const visibleBlocks =
+    activeDay === "all"
+      ? sortedBlocks
+      : sortedBlocks.filter((b) => getLocalDayKey(b.starts_at) === activeDay);
+
   const stationById = new Map(stations.map((s) => [s.id, s.name]));
   const assignmentMap = new Map(
     assignments.map((a) => [`${a.time_block_id}:${a.class_id}`, a.station_id]),
   );
+
+  const selectedVisibleBlocks = visibleBlocks.filter((b) => selectedBlockIds.has(b.id));
+
+  function toggleBlockSelection(blockId: number) {
+    setSelectedBlockIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(blockId)) next.delete(blockId);
+      else next.add(blockId);
+      return next;
+    });
+  }
+
+  function toggleSelectAllVisible() {
+    const allSelected =
+      visibleBlocks.length > 0 && visibleBlocks.every((b) => selectedBlockIds.has(b.id));
+    setSelectedBlockIds((prev) => {
+      const next = new Set(prev);
+      if (allSelected) {
+        for (const b of visibleBlocks) next.delete(b.id);
+      } else {
+        for (const b of visibleBlocks) next.add(b.id);
+      }
+      return next;
+    });
+  }
 
   async function handleChange(blockId: number, classId: number, rawStationId: string) {
     setError(null);
@@ -63,14 +121,168 @@ export function RotationMatrix({
     }
   }
 
+  async function handleAutoRotate() {
+    const regularVisible = visibleBlocks.filter((b) => !specialDays[getLocalDayKey(b.starts_at)]);
+    const targetBlocks =
+      selectedVisibleBlocks.length > 0 ? selectedVisibleBlocks : regularVisible;
+    if (targetBlocks.length === 0) {
+      setError("Select blocks manually to auto-rotate a Special Event day.");
+      return;
+    }
+
+    setError(null);
+    setAutoRotating(true);
+    try {
+      for (let rowIdx = 0; rowIdx < targetBlocks.length; rowIdx += 1) {
+        const block = targetBlocks[rowIdx];
+        for (let colIdx = 0; colIdx < classes.length; colIdx += 1) {
+          const cls = classes[colIdx];
+          const station = stations[(rowIdx + colIdx) % stations.length];
+          const saved = await upsertBlockAssignment(
+            campId,
+            calendarId,
+            block.id,
+            cls.id,
+            station.id,
+          );
+          onUpsert(saved);
+        }
+      }
+      showToast(
+        `Rotated ${classes.length} ${classes.length === 1 ? "class" : "classes"} across ${targetBlocks.length} ${targetBlocks.length === 1 ? "block" : "blocks"}`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to auto-rotate blocks");
+    } finally {
+      setAutoRotating(false);
+    }
+  }
+
+  async function handleClearSelected() {
+    if (selectedVisibleBlocks.length === 0) return;
+    setError(null);
+    setAutoRotating(true);
+    try {
+      let cleared = 0;
+      for (const block of selectedVisibleBlocks) {
+        for (const cls of classes) {
+          if (assignmentMap.has(`${block.id}:${cls.id}`)) {
+            await deleteBlockAssignment(campId, calendarId, block.id, cls.id);
+            onDelete(block.id, cls.id);
+            cleared += 1;
+          }
+        }
+      }
+      if (cleared > 0) {
+        showToast(`Cleared ${cleared} station ${cleared === 1 ? "assignment" : "assignments"}`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to clear assignments");
+    } finally {
+      setAutoRotating(false);
+    }
+  }
+
+  const allVisibleSelected =
+    visibleBlocks.length > 0 && visibleBlocks.every((b) => selectedBlockIds.has(b.id));
+
   return (
     <section style={{ marginTop: "1.5rem" }}>
-      <h2>Station Rotation Matrix</h2>
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: "12px",
+          flexWrap: "wrap",
+          marginBottom: "12px",
+        }}
+      >
+        <div>
+          <h2 style={{ margin: 0 }}>Station Rotation Matrix</h2>
+          <p className="muted" style={{ fontSize: "0.875rem", margin: "4px 0 0" }}>
+            Select station rotation blocks and click Auto-Rotate to cycle classes without overlaps.
+          </p>
+        </div>
+        <div className="row-actions" style={{ flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn-compact btn-primary"
+            disabled={autoRotating}
+            onClick={handleAutoRotate}
+          >
+            {autoRotating
+              ? "Rotating..."
+              : selectedVisibleBlocks.length > 0
+                ? `Auto-Rotate Selected (${selectedVisibleBlocks.length})`
+                : `Auto-Rotate Visible (${visibleBlocks.length})`}
+          </button>
+          {selectedVisibleBlocks.length > 0 && (
+            <button
+              type="button"
+              className="btn-compact btn-ghost"
+              disabled={autoRotating}
+              onClick={handleClearSelected}
+            >
+              Clear Selected
+            </button>
+          )}
+        </div>
+      </div>
+
+      {dayKeys.length > 1 && (
+        <div
+          className="no-print"
+          style={{
+            display: "flex",
+            gap: "6px",
+            flexWrap: "wrap",
+            marginBottom: "12px",
+          }}
+        >
+          <button
+            type="button"
+            className={`btn-compact${activeDay === "all" ? " btn-primary" : ""}`}
+            onClick={() => setSelectedDay("all")}
+          >
+            All Days
+          </button>
+          {dayKeys.map((dk, idx) => (
+            <button
+              key={dk}
+              type="button"
+              className={`btn-compact${activeDay === dk ? " btn-primary" : ""}`}
+              onClick={() => setSelectedDay(dk)}
+            >
+              Day {idx + 1} · {formatDayTab(dk)}
+              {specialDays[dk] ? ` · ${specialDays[dk]}` : ""}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {error && <p style={{ color: "var(--danger)", marginBottom: "8px" }}>{error}</p>}
+
       <div style={{ overflowX: "auto" }}>
         <table style={{ borderCollapse: "collapse", width: "100%" }}>
           <thead>
             <tr>
+              <th
+                style={{
+                  textAlign: "left",
+                  padding: "8px",
+                  borderBottom: "1px solid var(--border)",
+                  width: "32px",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  aria-label="Select all visible blocks"
+                  checked={allVisibleSelected}
+                  onChange={toggleSelectAllVisible}
+                  style={{ width: "16px", height: "16px", minHeight: "auto", margin: 0 }}
+                />
+              </th>
               <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid var(--border)" }}>
                 Time Block
               </th>
@@ -81,8 +293,8 @@ export function RotationMatrix({
                     textAlign: "left",
                     padding: "0.5rem",
                     borderBottom: "2px solid var(--border-strong)",
-                    minWidth: "9.5rem",
-                    maxWidth: "12rem",
+                    minWidth: "10.5rem",
+                    maxWidth: "13rem",
                     overflowWrap: "anywhere",
                   }}
                 >
@@ -92,7 +304,7 @@ export function RotationMatrix({
             </tr>
           </thead>
           <tbody>
-            {blocks.map((block) => {
+            {visibleBlocks.map((block) => {
               const stationCounts = new Map<number, number>();
               for (const cls of classes) {
                 const stId = assignmentMap.get(`${block.id}:${cls.id}`);
@@ -100,26 +312,45 @@ export function RotationMatrix({
                   stationCounts.set(stId, (stationCounts.get(stId) ?? 0) + 1);
                 }
               }
-              const overlaps = [...stationCounts.entries()]
+
+              const overlappingStationIds = Array.from(stationCounts.entries())
                 .filter(([, count]) => count > 1)
-                .map(([stId, count]) => `${stationById.get(stId) ?? `#${stId}`} (${count})`);
-              const overlapKey = overlaps.join("|");
-              const isOverridden = overlapKey !== "" && overriddenRows[block.id] === overlapKey;
+                .map(([stId]) => stId);
+              const overlapSignature = overlappingStationIds.sort((a, b) => a - b).join(",");
+              const isOverridden =
+                overlapSignature !== "" && overriddenRows[block.id] === overlapSignature;
+              const isRowSelected = selectedBlockIds.has(block.id);
 
               return (
-                <tr key={block.id} style={{ borderBottom: "1px solid var(--border)" }}>
-                  <td
-                    style={{
-                      padding: "0.55rem 0.5rem",
-                      verticalAlign: "top",
-                      minWidth: "9.5rem",
-                      maxWidth: "14rem",
-                      overflowWrap: "anywhere",
-                    }}
-                  >
+                <tr
+                  key={block.id}
+                  style={{
+                    borderBottom: "1px solid var(--border)",
+                    backgroundColor: isRowSelected ? "var(--accent-subtle)" : undefined,
+                  }}
+                >
+                  <td style={{ padding: "0.5rem", verticalAlign: "top" }}>
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${block.title} for rotation`}
+                      checked={isRowSelected}
+                      onChange={() => toggleBlockSelection(block.id)}
+                      style={{ width: "16px", height: "16px", minHeight: "auto", margin: "4px 0 0" }}
+                    />
+                  </td>
+                  <td style={{ padding: "0.5rem", verticalAlign: "top", minWidth: "12rem", maxWidth: "18rem", overflowWrap: "anywhere" }}>
                     <strong>{block.title}</strong>
-                    <div className="muted" style={{ fontSize: "0.84em" }}>
-                      {new Date(block.starts_at).toLocaleTimeString([], {
+                    {specialDays[getLocalDayKey(block.starts_at)] && (
+                      <div style={{ marginTop: "4px" }}>
+                        <span className="meta-tag accent">
+                          Special: {specialDays[getLocalDayKey(block.starts_at)]}
+                        </span>
+                      </div>
+                    )}
+                    <div className="muted" style={{ fontSize: "0.8rem" }}>
+                      {new Date(block.starts_at).toLocaleString([], {
+                        month: "short",
+                        day: "numeric",
                         hour: "2-digit",
                         minute: "2-digit",
                       })}{" "}
@@ -129,26 +360,32 @@ export function RotationMatrix({
                         minute: "2-digit",
                       })}
                     </div>
-                    {overlaps.length > 0 && !isOverridden && (
+                    {overlappingStationIds.length > 0 && !isOverridden && (
                       <div
                         style={{
-                          fontSize: "0.84em",
+                          marginTop: "0.35rem",
                           color: "var(--warning)",
-                          marginTop: "4px",
+                          fontSize: "0.82rem",
                           display: "flex",
-                          gap: "8px",
                           alignItems: "center",
+                          gap: "0.45rem",
                           flexWrap: "wrap",
                         }}
                       >
-                        <span style={{ overflowWrap: "anywhere" }}>
-                          Overlap: {overlaps.join(", ")}
+                        <span>
+                          Overlap:{" "}
+                          {overlappingStationIds
+                            .map((id) => stationById.get(id) ?? `#${id}`)
+                            .join(", ")}
                         </span>
                         <button
                           type="button"
                           className="btn-compact"
                           onClick={() =>
-                            setOverriddenRows((prev) => ({ ...prev, [block.id]: overlapKey }))
+                            setOverriddenRows((prev) => ({
+                              ...prev,
+                              [block.id]: overlapSignature,
+                            }))
                           }
                         >
                           Override
@@ -159,12 +396,11 @@ export function RotationMatrix({
                       <div
                         className="muted"
                         style={{
-                          fontSize: "0.84em",
-                          marginTop: "0.3rem",
+                          marginTop: "0.35rem",
+                          fontSize: "0.8rem",
                           display: "flex",
-                          gap: "0.45rem",
                           alignItems: "center",
-                          flexWrap: "wrap",
+                          gap: "0.45rem",
                         }}
                       >
                         <span>Overlap overridden</span>
@@ -186,6 +422,8 @@ export function RotationMatrix({
                   </td>
                   {classes.map((cls) => {
                     const selectedStationId = assignmentMap.get(`${block.id}:${cls.id}`);
+                    const selectedStationName =
+                      selectedStationId !== undefined ? stationById.get(selectedStationId) : undefined;
                     const isOverlap =
                       !isOverridden &&
                       selectedStationId !== undefined &&
@@ -202,23 +440,24 @@ export function RotationMatrix({
                       >
                         <select
                           aria-label={`${block.title} - ${cls.name}`}
+                          title={selectedStationName ?? "Unassigned"}
                           value={selectedStationId ?? ""}
                           onChange={(e) => handleChange(block.id, cls.id, e.target.value)}
                           style={{
                             width: "100%",
-                            maxWidth: "11rem",
+                            maxWidth: "13rem",
                             minHeight: "2.25rem",
                             height: "2.25rem",
-                            paddingRight: "2.25rem",
+                            paddingRight: "2.6rem",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
                             whiteSpace: "nowrap",
                           }}
                         >
                           <option value="">—</option>
-                          {stations.map((station) => (
-                            <option key={station.id} value={station.id}>
-                              {station.name}
+                          {stations.map((st) => (
+                            <option key={st.id} value={st.id}>
+                              {st.name}
                             </option>
                           ))}
                         </select>

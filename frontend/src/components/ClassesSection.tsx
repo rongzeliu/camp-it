@@ -63,6 +63,7 @@ export function ClassesSection({
       <form onSubmit={handleSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
         <input
           placeholder="Class name"
+          maxLength={120}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
@@ -83,6 +84,7 @@ export function ClassesSection({
                 >
                   <input
                     aria-label="Rename class"
+                    maxLength={120}
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
                     required

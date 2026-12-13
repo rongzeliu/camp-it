@@ -42,6 +42,7 @@ export interface Calendar {
   name: string;
   day_start_time: string;
   day_end_time: string;
+  special_days: Record<string, string>;
 }
 
 export interface CalendarCreate {
@@ -54,6 +55,7 @@ export interface CalendarUpdate {
   name?: string;
   day_start_time?: string;
   day_end_time?: string;
+  special_days?: Record<string, string>;
 }
 
 // Time Block
@@ -184,6 +186,23 @@ export interface CampMembershipCreate {
 export interface CampMembershipUpdate {
   role?: MembershipRole;
   team_id?: number | null;
+}
+
+export interface AiRosterAssignment {
+  full_name: string;
+  role: MembershipRole;
+  team_id: number | null;
+  reason: string;
+}
+
+export interface AiRosterPlanResponse {
+  summary: string;
+  assignments: AiRosterAssignment[];
+}
+
+export interface AiStatusResponse {
+  configured: boolean;
+  model: string;
 }
 
 // Points & Leaderboard

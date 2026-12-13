@@ -22,6 +22,8 @@ const STATUS_OPTIONS: { value: TaskStatus; label: string }[] = [
   { value: "done", label: "Done" },
 ];
 
+const TASKS_PAGE_SIZE = 50;
+
 export function TasksPage() {
   const { campId } = useParams();
   const id = Number(campId);
@@ -43,6 +45,7 @@ export function TasksPage() {
   const [timeBlockId, setTimeBlockId] = useState("");
   const [description, setDescription] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [visibleTaskCount, setVisibleTaskCount] = useState(TASKS_PAGE_SIZE);
 
   useEffect(() => {
     if (isInvalidId || isBlockedLeader) return;
@@ -157,6 +160,7 @@ export function TasksPage() {
         >
           <input
             placeholder="Task title"
+            maxLength={120}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             required
@@ -193,12 +197,13 @@ export function TasksPage() {
           </select>
           <input
             placeholder="Notes (optional)"
+            maxLength={500}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
           />
           <button type="submit">Add Task</button>
         </form>
-        {formError && <p style={{ color: "red" }}>{formError}</p>}
+        {formError && <p style={{ color: "var(--danger)" }}>{formError}</p>}
       </section>
 
       <section style={{ marginTop: "2rem" }}>
@@ -224,66 +229,85 @@ export function TasksPage() {
         </div>
 
         {visibleTasks.length === 0 ? (
-          <p>No tasks in this view.</p>
+          <p className="muted">No tasks in this view.</p>
         ) : (
-          <ul>
-            {visibleTasks.map((task) => (
-              <li
-                key={task.id}
-                style={{
-                  marginBottom: "0.75rem",
-                  display: "flex",
-                  gap: "0.5rem",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                }}
-              >
-                <strong
+          <>
+            <ul>
+              {visibleTasks.slice(0, visibleTaskCount).map((task) => (
+                <li
+                  key={task.id}
                   style={{
-                    textDecoration: task.status === "done" ? "line-through" : "none",
-                    opacity: task.status === "done" ? 0.65 : 1,
+                    marginBottom: "0.75rem",
+                    display: "flex",
+                    gap: "0.5rem",
+                    alignItems: "center",
+                    flexWrap: "wrap",
                   }}
                 >
-                  {task.title}
-                </strong>
-                {task.due_date && <span className="muted">(Due {formatDate(task.due_date)})</span>}
-                {task.time_block_title && (
-                  <span className="meta-tag accent">{task.time_block_title}</span>
-                )}
-                <select
-                  aria-label={`Status for ${task.title}`}
-                  value={task.status}
-                  onChange={(e) => handleStatusChange(task.id, e.target.value as TaskStatus)}
-                >
-                  {STATUS_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label={`Assignee for ${task.title}`}
-                  value={task.assignee_leader_id ?? ""}
-                  onChange={(e) => handleAssigneeChange(task.id, e.target.value)}
-                >
-                  <option value="">Unassigned</option>
-                  {memberships.map((m) => (
-                    <option key={m.leader_id} value={m.leader_id}>
-                      {m.leader_name}
-                    </option>
-                  ))}
-                </select>
-                <button type="button" onClick={() => handleDelete(task.id)}>
-                  Delete
-                </button>
-                {task.description && (
-                  <div className="muted" style={{ width: "100%", fontSize: "0.9rem" }}>
-                    {task.description}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
+                  <strong
+                    style={{
+                      textDecoration: task.status === "done" ? "line-through" : "none",
+                      opacity: task.status === "done" ? 0.65 : 1,
+                      minWidth: 0,
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {task.title}
+                  </strong>
+                  {task.due_date && <span className="muted">(Due {formatDate(task.due_date)})</span>}
+                  {task.time_block_title && (
+                    <span className="meta-tag accent" style={{ maxWidth: "100%", overflowWrap: "anywhere" }}>
+                      {task.time_block_title}
+                    </span>
+                  )}
+                  <select
+                    aria-label={`Status for ${task.title}`}
+                    value={task.status}
+                    onChange={(e) => handleStatusChange(task.id, e.target.value as TaskStatus)}
+                  >
+                    {STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label={`Assignee for ${task.title}`}
+                    value={task.assignee_leader_id ?? ""}
+                    onChange={(e) => handleAssigneeChange(task.id, e.target.value)}
+                  >
+                    <option value="">Unassigned</option>
+                    {memberships.map((m) => (
+                      <option key={m.leader_id} value={m.leader_id}>
+                        {m.leader_name}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className="btn-compact btn-ghost" onClick={() => handleDelete(task.id)}>
+                    Delete
+                  </button>
+                  {task.description && (
+                    <div
+                      className="muted"
+                      style={{ width: "100%", fontSize: "0.9rem", overflowWrap: "anywhere" }}
+                    >
+                      {task.description}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {visibleTasks.length > visibleTaskCount && (
+              <button
+                type="button"
+                className="btn-compact"
+                style={{ marginTop: "8px" }}
+                onClick={() => setVisibleTaskCount((c) => c + TASKS_PAGE_SIZE)}
+              >
+                Show more ({visibleTasks.length - visibleTaskCount} remaining)
+              </button>
+            )}
+          </>
         )}
       </section>
     </main>

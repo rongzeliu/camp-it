@@ -82,6 +82,7 @@ export function CalendarsSection({ campId }: Props) {
       <form onSubmit={handleSubmit} style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "12px" }}>
         <input
           placeholder="Calendar name"
+          maxLength={120}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
@@ -120,6 +121,7 @@ export function CalendarsSection({ campId }: Props) {
                 >
                   <input
                     aria-label="Rename calendar"
+                    maxLength={120}
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
                     required

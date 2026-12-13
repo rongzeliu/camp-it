@@ -1,4 +1,4 @@
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 from datetime import date, datetime
 from typing import Literal
 
@@ -15,8 +15,8 @@ class CampResponse(BaseModel):
     model_config = {"from_attributes": True}
     
 class CampCreate(BaseModel):
-    name: str
-    join_code: str
+    name: str = Field(max_length=120)
+    join_code: str = Field(max_length=64)
     start_date: date
     end_date: date
     include_weekends: bool = True
@@ -33,8 +33,8 @@ class CampCloneRequest(CampCreate):
     pass
 
 class CampUpdate(BaseModel):
-    name: str | None = None
-    join_code: str | None = None
+    name: str | None = Field(default=None, max_length=120)
+    join_code: str | None = Field(default=None, max_length=64)
     start_date: date | None = None
     end_date: date | None = None
     include_weekends: bool | None = None
@@ -55,7 +55,7 @@ class LeaderResponse(BaseModel):
     model_config = {"from_attributes": True}
     
 class LeaderCreate(BaseModel):
-    full_name: str
+    full_name: str = Field(max_length=120)
     
     @field_validator("full_name")
     @classmethod
@@ -82,11 +82,12 @@ class CalendarResponse(BaseModel):
     name: str
     day_start_time: str = "08:30"
     day_end_time: str = "16:30"
+    special_days: dict[str, str] = {}
     
     model_config = {"from_attributes": True}
     
 class CalendarCreate(BaseModel):
-    name: str
+    name: str = Field(max_length=120)
     day_start_time: str = "08:30"
     day_end_time: str = "16:30"
     
@@ -104,9 +105,27 @@ class CalendarCreate(BaseModel):
 
 
 class CalendarUpdate(BaseModel):
-    name: str | None = None
+    name: str | None = Field(default=None, max_length=120)
     day_start_time: str | None = None
     day_end_time: str | None = None
+    special_days: dict[str, str] | None = None
+
+    @field_validator("special_days")
+    @classmethod
+    def valid_special_days(cls, v):
+        if v is None:
+            return None
+        cleaned: dict[str, str] = {}
+        for day_key, label in v.items():
+            key_str = str(day_key).strip()
+            try:
+                date.fromisoformat(key_str)
+            except ValueError as exc:
+                raise ValueError(f"Invalid date key in special_days: {key_str}") from exc
+            trimmed = str(label).strip()[:80]
+            if trimmed:
+                cleaned[key_str] = trimmed
+        return cleaned
 
     @field_validator("day_start_time", "day_end_time")
     @classmethod
@@ -136,11 +155,11 @@ class TimeBlockResponse(BaseModel):
     model_config = {"from_attributes": True}
     
 class TimeBlockCreate(BaseModel):
-    title: str 
+    title: str = Field(max_length=120)
     starts_at: datetime
     ends_at: datetime
     responsible_leader_id: int | None = None
-    description: str | None = None 
+    description: str | None = Field(default=None, max_length=4000)
     
     @field_validator("title")
     @classmethod
@@ -150,11 +169,11 @@ class TimeBlockCreate(BaseModel):
         return v.strip()
 
 class TimeBlockUpdate(BaseModel):
-    title: str | None = None
+    title: str | None = Field(default=None, max_length=120)
     starts_at: datetime | None = None
     ends_at: datetime | None = None
     responsible_leader_id: int | None = None
-    description: str | None = None
+    description: str | None = Field(default=None, max_length=4000)
     
     @field_validator("title")
     @classmethod
@@ -187,7 +206,7 @@ class CampClassResponse(BaseModel):
 
 
 class CampClassCreate(BaseModel):
-    name: str
+    name: str = Field(max_length=120)
 
     @field_validator("name")
     @classmethod
@@ -198,7 +217,7 @@ class CampClassCreate(BaseModel):
 
 
 class CampClassUpdate(BaseModel):
-    name: str | None = None
+    name: str | None = Field(default=None, max_length=120)
 
     @field_validator("name")
     @classmethod
@@ -218,7 +237,7 @@ class StationResponse(BaseModel):
 
 
 class StationCreate(BaseModel):
-    name: str
+    name: str = Field(max_length=120)
 
     @field_validator("name")
     @classmethod
@@ -229,7 +248,7 @@ class StationCreate(BaseModel):
 
 
 class StationUpdate(BaseModel):
-    name: str | None = None
+    name: str | None = Field(default=None, max_length=120)
 
     @field_validator("name")
     @classmethod
@@ -251,7 +270,7 @@ class TeamResponse(BaseModel):
 
 
 class TeamCreate(BaseModel):
-    name: str
+    name: str = Field(max_length=120)
     class_id: int | None = None
     station_id: int | None = None
 
@@ -264,7 +283,7 @@ class TeamCreate(BaseModel):
 
 
 class TeamUpdate(BaseModel):
-    name: str | None = None
+    name: str | None = Field(default=None, max_length=120)
     class_id: int | None = None
     station_id: int | None = None
 
@@ -289,8 +308,8 @@ class ResourceResponse(BaseModel):
 
 class ResourceCreate(BaseModel):
     kind: Literal["slides", "materials"]
-    label: str
-    url: str
+    label: str = Field(max_length=120)
+    url: str = Field(max_length=2048)
 
     @field_validator("label", "url")
     @classmethod
@@ -302,8 +321,8 @@ class ResourceCreate(BaseModel):
 
 class ResourceUpdate(BaseModel):
     kind: Literal["slides", "materials"] | None = None
-    label: str | None = None
-    url: str | None = None
+    label: str | None = Field(default=None, max_length=120)
+    url: str | None = Field(default=None, max_length=2048)
 
     @field_validator("label", "url")
     @classmethod
@@ -339,7 +358,7 @@ class CampMembershipResponse(BaseModel):
 
 
 class CampMembershipCreate(BaseModel):
-    full_name: str
+    full_name: str = Field(max_length=120)
     role: MembershipRole = "leader"
     team_id: int | None = None
 
@@ -354,6 +373,35 @@ class CampMembershipCreate(BaseModel):
 class CampMembershipUpdate(BaseModel):
     role: MembershipRole | None = None
     team_id: int | None = None
+
+
+class AiRosterPlanRequest(BaseModel):
+    raw_text: str = Field(max_length=12000)
+    instructions: str | None = Field(default=None, max_length=500)
+
+    @field_validator("raw_text")
+    @classmethod
+    def raw_text_not_empty(cls, v):
+        if not v.strip():
+            raise ValueError("raw_text must not be empty")
+        return v.strip()
+
+
+class AiRosterAssignment(BaseModel):
+    full_name: str
+    role: MembershipRole = "leader"
+    team_id: int | None = None
+    reason: str = ""
+
+
+class AiRosterPlanResponse(BaseModel):
+    summary: str
+    assignments: list[AiRosterAssignment]
+
+
+class AiStatusResponse(BaseModel):
+    configured: bool
+    model: str
 
 
 # Points & Leaderboard
@@ -373,7 +421,7 @@ class PointEventCreate(BaseModel):
     class_id: int
     awarded_by: int
     amount: int
-    reason: str
+    reason: str = Field(max_length=500)
     time_block_id: int | None = None
 
     @field_validator("amount")
@@ -405,9 +453,9 @@ class LeaderboardEntry(BaseModel):
 
 # Join Camp
 class CampJoinRequest(BaseModel):
-    join_code: str
-    full_name: str
-    team_name: str | None = None
+    join_code: str = Field(max_length=64)
+    full_name: str = Field(max_length=120)
+    team_name: str | None = Field(default=None, max_length=120)
 
     @field_validator("join_code", "full_name")
     @classmethod
@@ -449,8 +497,8 @@ class TaskResponse(BaseModel):
 
 
 class TaskCreate(BaseModel):
-    title: str
-    description: str | None = None
+    title: str = Field(max_length=120)
+    description: str | None = Field(default=None, max_length=500)
     status: TaskStatus = "todo"
     due_date: date | None = None
     assignee_leader_id: int | None = None
@@ -465,8 +513,8 @@ class TaskCreate(BaseModel):
 
 
 class TaskUpdate(BaseModel):
-    title: str | None = None
-    description: str | None = None
+    title: str | None = Field(default=None, max_length=120)
+    description: str | None = Field(default=None, max_length=500)
     status: TaskStatus | None = None
     due_date: date | None = None
     assignee_leader_id: int | None = None
@@ -508,4 +556,4 @@ class LeaderOverrideResponse(BaseModel):
 
 class LeaderOverrideUpsert(BaseModel):
     station_id: int | None = None
-    note: str | None = None
+    note: str | None = Field(default=None, max_length=500)

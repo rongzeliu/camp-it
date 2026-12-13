@@ -174,12 +174,14 @@ export function CampDetailPage() {
           <form onSubmit={handleSaveCamp} style={{ display: "flex", gap: "8px", alignItems: "center" }}>
             <input
               aria-label="Edit camp name"
+              maxLength={120}
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
               required
             />
             <input
               aria-label="Edit join code"
+              maxLength={64}
               value={editCode}
               onChange={(e) => setEditCode(e.target.value)}
               required
@@ -338,12 +340,14 @@ export function CampDetailPage() {
           <form onSubmit={handleCloneCamp} className="form-stack">
             <input
               placeholder="New camp name"
+              maxLength={120}
               value={cloneName}
               onChange={(e) => setCloneName(e.target.value)}
               required
             />
             <input
               placeholder="New join code"
+              maxLength={64}
               value={cloneCode}
               onChange={(e) => setCloneCode(e.target.value)}
               required

@@ -8,6 +8,28 @@ import type {
 } from "../types";
 import { BlockResources } from "./BlockResources";
 
+const LESSON_TEMPLATE = [
+  "Theme:",
+  "Key Teaching Points:",
+  "- ",
+  "- ",
+  "Discussion Questions:",
+  "1. ",
+  "Supplies Needed:",
+  "- ",
+].join("\n");
+
+const GAME_RULES_TEMPLATE = [
+  "Objective:",
+  "Setup & Boundaries:",
+  "Rules:",
+  "1. ",
+  "2. ",
+  "Scoring / Safety Notes:",
+  "Supplies Needed:",
+  "- ",
+].join("\n");
+
 interface Props {
   campId: number;
   calendarId: number;
@@ -16,6 +38,8 @@ interface Props {
   includeWeekends: boolean;
   dayStartTime: string;
   dayEndTime: string;
+  specialDays?: Record<string, string>;
+  nowMs?: number;
   blocks: TimeBlock[];
   classes: CampClass[];
   stations: Station[];
@@ -25,6 +49,7 @@ interface Props {
   canAssignResponsible: boolean;
   actorLeaderId: number | null;
   onUpdateHours?: (dayStartTime: string, dayEndTime: string) => Promise<void>;
+  onUpdateSpecialDays?: (specialDays: Record<string, string>) => Promise<void>;
   onCreateBlock: (data: {
     title: string;
     starts_at: string;
@@ -184,6 +209,8 @@ export function InteractiveScheduleGrid({
   includeWeekends,
   dayStartTime,
   dayEndTime,
+  specialDays = {},
+  nowMs,
   blocks,
   classes,
   stations,
@@ -193,6 +220,7 @@ export function InteractiveScheduleGrid({
   canAssignResponsible,
   actorLeaderId,
   onUpdateHours,
+  onUpdateSpecialDays,
   onCreateBlock,
   onUpdateBlock,
   onDeleteBlock,
@@ -207,6 +235,9 @@ export function InteractiveScheduleGrid({
 
   const [draftHours, setDraftHours] = useState<{ start: string; end: string } | null>(null);
   const [savingHours, setSavingHours] = useState(false);
+  const [specialModalDay, setSpecialModalDay] = useState<string | null>(null);
+  const [specialLabelInput, setSpecialLabelInput] = useState("");
+  const [savingSpecial, setSavingSpecial] = useState(false);
 
   const hoursStart = draftHours?.start ?? dayStartTime;
   const hoursEnd = draftHours?.end ?? dayEndTime;
@@ -280,9 +311,17 @@ export function InteractiveScheduleGrid({
     return snapMinutes(rawMin);
   }
 
+  function getDayBounds(dayKey: string): { min: number; max: number } {
+    if (specialDays[dayKey]) {
+      return { min: START_HOUR * 60, max: END_HOUR * 60 };
+    }
+    return { min: activeStartMin, max: activeEndMin };
+  }
+
   function clientYToActiveMinutes(dayKey: string, clientY: number): number {
     const raw = clientYToMinutes(dayKey, clientY);
-    return Math.max(activeStartMin, Math.min(activeEndMin, raw));
+    const { min, max } = getDayBounds(dayKey);
+    return Math.max(min, Math.min(max, raw));
   }
 
   function findDayKeyAtClientX(clientX: number, fallback: string): string {
@@ -320,8 +359,9 @@ export function InteractiveScheduleGrid({
         const targetDay = findDayKeyAtClientX(e.clientX, cur.dayKey);
         const pointerMin = clientYToMinutes(targetDay, e.clientY);
         const rawStart = snapMinutes(pointerMin - cur.offsetMin);
-        const maxStart = Math.max(activeStartMin, activeEndMin - cur.durationMin);
-        const startMin = Math.max(activeStartMin, Math.min(maxStart, rawStart));
+        const { min: dayMin, max: dayMax } = getDayBounds(targetDay);
+        const maxStart = Math.max(dayMin, dayMax - cur.durationMin);
+        const startMin = Math.max(dayMin, Math.min(maxStart, rawStart));
         const updated: DragAction = { ...cur, dayKey: targetDay, startMin, moved: true };
         dragRef.current = updated;
         setDrag(updated);
@@ -330,7 +370,8 @@ export function InteractiveScheduleGrid({
 
       if (cur.kind === "resize") {
         const pointerMin = clientYToActiveMinutes(cur.dayKey, e.clientY);
-        const endMin = Math.max(cur.startMin + SNAP_MINUTES, Math.min(activeEndMin, pointerMin));
+        const { max: dayMax } = getDayBounds(cur.dayKey);
+        const endMin = Math.max(cur.startMin + SNAP_MINUTES, Math.min(dayMax, pointerMin));
         if (endMin !== cur.endMin) {
           const updated: DragAction = { ...cur, endMin };
           dragRef.current = updated;
@@ -403,7 +444,8 @@ export function InteractiveScheduleGrid({
     if (!canEdit || e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button")) return;
     const rawMin = clientYToMinutes(dayKey, e.clientY);
-    if (rawMin < activeStartMin || rawMin >= activeEndMin) return;
+    const { min: dayMin, max: dayMax } = getDayBounds(dayKey);
+    if (rawMin < dayMin || rawMin >= dayMax) return;
     e.preventDefault();
     const anchorMin = rawMin;
     const next: DragAction = {
@@ -527,9 +569,10 @@ export function InteractiveScheduleGrid({
     if (!selectedBlock) return;
     const sMin = hhmmToMinutes(editStartTime, -1);
     const eMin = hhmmToMinutes(editEndTime, -1);
-    if (sMin < activeStartMin || eMin > activeEndMin || sMin >= eMin) {
+    const { min: dayMin, max: dayMax } = getDayBounds(editDayKey);
+    if (sMin < dayMin || eMin > dayMax || sMin >= eMin) {
       setGridError(
-        `Time block must stay within calendar hours (${formatMinutesLabel(activeStartMin)} – ${formatMinutesLabel(activeEndMin)}).`,
+        `Time block must stay within ${specialDays[editDayKey] ? "special event" : "calendar"} hours (${formatMinutesLabel(dayMin)} – ${formatMinutesLabel(dayMax)}).`,
       );
       return;
     }
@@ -559,6 +602,41 @@ export function InteractiveScheduleGrid({
       setGridError(err instanceof Error ? err.message : "Failed to update calendar hours");
     } finally {
       setSavingHours(false);
+    }
+  }
+
+  async function handleSaveSpecialDay(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!specialModalDay || !onUpdateSpecialDays) return;
+    const label = specialLabelInput.trim();
+    if (!label) return;
+    setSavingSpecial(true);
+    setGridError(null);
+    try {
+      await onUpdateSpecialDays({ ...specialDays, [specialModalDay]: label });
+      setSpecialModalDay(null);
+      setSpecialLabelInput("");
+    } catch (err) {
+      setGridError(err instanceof Error ? err.message : "Failed to save special event day");
+    } finally {
+      setSavingSpecial(false);
+    }
+  }
+
+  async function handleClearSpecialDay() {
+    if (!specialModalDay || !onUpdateSpecialDays) return;
+    setSavingSpecial(true);
+    setGridError(null);
+    try {
+      const next = { ...specialDays };
+      delete next[specialModalDay];
+      await onUpdateSpecialDays(next);
+      setSpecialModalDay(null);
+      setSpecialLabelInput("");
+    } catch (err) {
+      setGridError(err instanceof Error ? err.message : "Failed to remove special event day");
+    } finally {
+      setSavingSpecial(false);
     }
   }
 
@@ -640,6 +718,21 @@ export function InteractiveScheduleGrid({
           {/* Day Columns */}
           {dayKeys.map((dayKey, dayIndex) => {
             const dayBlocks = blocksByDay.get(dayKey) ?? [];
+            const specialLabel = specialDays[dayKey] ?? null;
+            const nowDate = nowMs !== undefined ? new Date(nowMs) : null;
+            const nowDayKey = nowDate
+              ? `${nowDate.getFullYear()}-${pad2(nowDate.getMonth() + 1)}-${pad2(nowDate.getDate())}`
+              : null;
+            const nowMin = nowDate ? nowDate.getHours() * 60 + nowDate.getMinutes() : null;
+            const showNowLine =
+              nowDayKey === dayKey &&
+              nowMin !== null &&
+              nowMin >= START_HOUR * 60 &&
+              nowMin <= END_HOUR * 60;
+            const nowLineTopPx =
+              showNowLine && nowMin !== null
+                ? ((nowMin - START_HOUR * 60) / 60) * PX_PER_HOUR
+                : 0;
             const createPreview =
               drag?.kind === "create" && drag.dayKey === dayKey
                 ? {
@@ -653,19 +746,43 @@ export function InteractiveScheduleGrid({
 
             return (
               <div key={dayKey} className="sched-col">
-                <div className="sched-col-header">
+                <div className="sched-col-header" style={{ flexWrap: "wrap", gap: "6px" }}>
                   <div className="sched-col-heading">
                     <span className="sched-day-num">Day {dayIndex + 1}</span>
                     <span className="sched-day-date">{formatDayHeader(dayKey)}</span>
+                    {specialLabel && (
+                      <span
+                        className="meta-tag accent"
+                        style={{ marginTop: "4px", maxWidth: "100%", overflowWrap: "anywhere" }}
+                      >
+                        Special: {specialLabel}
+                      </span>
+                    )}
                   </div>
-                  {canEdit && dayBlocks.length > 0 && dayKeys.length > 1 && (
-                    <button
-                      type="button"
-                      className="btn-compact btn-ghost sched-copy-btn"
-                      onClick={() => openCopyDialog(dayKey)}
-                    >
-                      Copy day
-                    </button>
+                  {canEdit && (
+                    <div style={{ display: "flex", gap: "4px", alignItems: "center", flexWrap: "wrap" }}>
+                      {onUpdateSpecialDays && (
+                        <button
+                          type="button"
+                          className="btn-compact btn-ghost sched-copy-btn"
+                          onClick={() => {
+                            setSpecialModalDay(dayKey);
+                            setSpecialLabelInput(specialLabel ?? "");
+                          }}
+                        >
+                          {specialLabel ? "Edit event" : "Special"}
+                        </button>
+                      )}
+                      {dayBlocks.length > 0 && dayKeys.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn-compact btn-ghost sched-copy-btn"
+                          onClick={() => openCopyDialog(dayKey)}
+                        >
+                          Copy day
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
 
@@ -686,18 +803,26 @@ export function InteractiveScheduleGrid({
                     />
                   ))}
 
-                  {topOutsideHeight > 0 && (
+                  {!specialLabel && topOutsideHeight > 0 && (
                     <div
                       className="sched-outside-hours sched-outside-top"
                       style={{ top: 0, height: `${topOutsideHeight}px` }}
                       aria-hidden="true"
                     />
                   )}
-                  {bottomOutsideHeight > 0 && (
+                  {!specialLabel && bottomOutsideHeight > 0 && (
                     <div
                       className="sched-outside-hours sched-outside-bottom"
                       style={{ top: `${bottomOutsideTop}px`, height: `${bottomOutsideHeight}px` }}
                       aria-hidden="true"
+                    />
+                  )}
+
+                  {showNowLine && (
+                    <div
+                      className="sched-now-line"
+                      style={{ top: `${nowLineTopPx}px` }}
+                      aria-label="Current time"
                     />
                   )}
 
@@ -746,6 +871,10 @@ export function InteractiveScheduleGrid({
                       const heightPx = Math.max(20, ((endMin - startMin) / 60) * PX_PER_HOUR - 2);
                       const isCompact = heightPx < 42;
                       const isSelected = block.id === selectedBlockId;
+                      const isLive =
+                        nowMs !== undefined &&
+                        new Date(block.starts_at).getTime() <= nowMs &&
+                        nowMs < new Date(block.ends_at).getTime();
                       const count = assignmentCounts.get(block.id) ?? 0;
 
                       return (
@@ -753,8 +882,10 @@ export function InteractiveScheduleGrid({
                           key={block.id}
                           type="button"
                           className={`sched-block${isSelected ? " selected" : ""}${
-                            isMovingThis || isResizingThis ? " active-drag" : ""
-                          }${isCompact ? " compact" : ""}`}
+                            isLive ? " live" : ""
+                          }${isMovingThis || isResizingThis ? " active-drag" : ""}${
+                            isCompact ? " compact" : ""
+                          }`}
                           style={{
                             top: `${topPx}px`,
                             height: `${heightPx}px`,
@@ -762,10 +893,14 @@ export function InteractiveScheduleGrid({
                           title={`${block.title} (${formatMinutesLabel(startMin)} – ${formatMinutesLabel(endMin)})`}
                           onPointerDown={(e) => handleBlockPointerDown(block, e)}
                         >
-                          <span className="sched-block-title">{block.title}</span>
+                          <span className="sched-block-title">
+                            {isLive ? "Currently · " : ""}
+                            {block.title}
+                          </span>
                           <span className="sched-block-meta">
                             {formatMinutesLabel(startMin)} – {formatMinutesLabel(endMin)}
                             {!isCompact && count > 0 ? ` · ${count} assigned` : ""}
+                            {!isCompact && block.description ? " · Notes" : ""}
                           </span>
                           {canEdit && (
                             <div
@@ -817,6 +952,7 @@ export function InteractiveScheduleGrid({
               <input
                 aria-label="Block title"
                 placeholder="Block title"
+                maxLength={120}
                 value={editTitle}
                 onChange={(e) => setEditTitle(e.target.value)}
                 required
@@ -848,12 +984,46 @@ export function InteractiveScheduleGrid({
                   required
                 />
               </div>
-              <input
-                aria-label="Description"
-                placeholder="Description (optional)"
-                value={editDesc}
-                onChange={(e) => setEditDesc(e.target.value)}
-              />
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  <span className="muted" style={{ fontSize: "0.85rem", fontWeight: 600 }}>
+                    Lesson Material, Game Rules &amp; Notes
+                  </span>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="btn-compact"
+                      style={{ minHeight: "26px", padding: "2px 8px", fontSize: "0.78rem" }}
+                      onClick={() =>
+                        setEditDesc((prev) => (prev.trim() ? `${prev.trim()}\n\n${LESSON_TEMPLATE}` : LESSON_TEMPLATE))
+                      }
+                    >
+                      + Lesson template
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-compact"
+                      style={{ minHeight: "26px", padding: "2px 8px", fontSize: "0.78rem" }}
+                      onClick={() =>
+                        setEditDesc((prev) =>
+                          prev.trim() ? `${prev.trim()}\n\n${GAME_RULES_TEMPLATE}` : GAME_RULES_TEMPLATE,
+                        )
+                      }
+                    >
+                      + Game rules template
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  aria-label="Lesson material, game rules, and notes"
+                  placeholder="Write lesson points, game rules, setup instructions, or supplies..."
+                  maxLength={4000}
+                  rows={6}
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  style={{ resize: "vertical", lineHeight: 1.5 }}
+                />
+              </div>
               <div style={{ display: "flex", gap: "8px" }}>
                 <button type="submit" className="btn-compact">
                   Save Changes
@@ -913,7 +1083,25 @@ export function InteractiveScheduleGrid({
               </div>
 
               {selectedBlock.description && (
-                <p style={{ marginTop: "12px" }}>{selectedBlock.description}</p>
+                <div style={{ marginTop: "12px" }}>
+                  <div className="muted" style={{ fontSize: "0.8rem", fontWeight: 700, marginBottom: "6px" }}>
+                    Lesson Material, Game Rules &amp; Notes
+                  </div>
+                  <div
+                    style={{
+                      padding: "12px",
+                      background: "var(--surface)",
+                      border: "1px solid var(--border)",
+                      borderRadius: "var(--radius-md)",
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere",
+                      fontSize: "0.9rem",
+                      lineHeight: 1.55,
+                    }}
+                  >
+                    {selectedBlock.description}
+                  </div>
+                </div>
               )}
 
               {memberships.length > 0 && (
@@ -1013,15 +1201,51 @@ export function InteractiveScheduleGrid({
               <input
                 autoFocus
                 placeholder="Block title"
+                maxLength={120}
                 value={draftTitle}
                 onChange={(e) => setDraftTitle(e.target.value)}
                 required
               />
-              <input
-                placeholder="Description (optional)"
-                value={draftDesc}
-                onChange={(e) => setDraftDesc(e.target.value)}
-              />
+              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                  <span className="muted" style={{ fontSize: "0.85rem", fontWeight: 600 }}>
+                    Lesson Material, Game Rules &amp; Notes
+                  </span>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className="btn-compact"
+                      style={{ minHeight: "26px", padding: "2px 8px", fontSize: "0.78rem" }}
+                      onClick={() =>
+                        setDraftDesc((prev) => (prev.trim() ? `${prev.trim()}\n\n${LESSON_TEMPLATE}` : LESSON_TEMPLATE))
+                      }
+                    >
+                      + Lesson template
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-compact"
+                      style={{ minHeight: "26px", padding: "2px 8px", fontSize: "0.78rem" }}
+                      onClick={() =>
+                        setDraftDesc((prev) =>
+                          prev.trim() ? `${prev.trim()}\n\n${GAME_RULES_TEMPLATE}` : GAME_RULES_TEMPLATE,
+                        )
+                      }
+                    >
+                      + Game rules template
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  aria-label="Lesson material, game rules, and notes"
+                  placeholder="Write lesson points, game rules, setup instructions, or supplies (optional)..."
+                  maxLength={4000}
+                  rows={5}
+                  value={draftDesc}
+                  onChange={(e) => setDraftDesc(e.target.value)}
+                  style={{ resize: "vertical", lineHeight: 1.5 }}
+                />
+              </div>
               <div className="confirm-actions" style={{ marginTop: "8px" }}>
                 <button
                   type="button"
@@ -1092,6 +1316,7 @@ export function InteractiveScheduleGrid({
                       />
                       <span>
                         Day {dayIdx + 1} · {formatDayHeader(k)}
+                        {specialDays[k] ? ` (Special: ${specialDays[k]})` : ""}
                       </span>
                     </label>
                   );
@@ -1110,10 +1335,12 @@ export function InteractiveScheduleGrid({
                 type="button"
                 className="btn-compact btn-ghost"
                 onClick={() =>
-                  setCopyTargets(new Set(dayKeys.filter((k) => k !== copySourceDay)))
+                  setCopyTargets(
+                    new Set(dayKeys.filter((k) => k !== copySourceDay && !specialDays[k])),
+                  )
                 }
               >
-                Select all
+                Select regular days
               </button>
               <div className="confirm-actions">
                 <button
@@ -1134,6 +1361,77 @@ export function InteractiveScheduleGrid({
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+      )}
+      {/* Special Event Day Modal */}
+      {specialModalDay && (
+        <div
+          className="confirm-backdrop"
+          role="presentation"
+          onClick={() => {
+            if (!savingSpecial) setSpecialModalDay(null);
+          }}
+        >
+          <div
+            className="confirm-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Special event day"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="confirm-title">Special Event Day</h2>
+            <p className="muted confirm-desc" style={{ marginBottom: "16px" }}>
+              {formatDayHeader(specialModalDay)} · Special event days unlock full manual block editing (6:00 AM – 10:00 PM) and are skipped by default during Auto-Rotate and Copy Day.
+            </p>
+            <form onSubmit={handleSaveSpecialDay} className="form-stack">
+              <input
+                autoFocus
+                aria-label="Special event name"
+                placeholder="Event name (e.g., Water Day, Field Trip, Closing Campfire)"
+                maxLength={80}
+                value={specialLabelInput}
+                onChange={(e) => setSpecialLabelInput(e.target.value)}
+                required
+              />
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "8px",
+                  flexWrap: "wrap",
+                  marginTop: "8px",
+                }}
+              >
+                {specialDays[specialModalDay] ? (
+                  <button
+                    type="button"
+                    className="btn-compact btn-ghost"
+                    style={{ color: "var(--danger)" }}
+                    disabled={savingSpecial}
+                    onClick={handleClearSpecialDay}
+                  >
+                    Remove Special Day
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="confirm-actions">
+                  <button
+                    type="button"
+                    className="btn-compact"
+                    disabled={savingSpecial}
+                    onClick={() => setSpecialModalDay(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn-compact btn-primary" disabled={savingSpecial}>
+                    {savingSpecial ? "Saving..." : "Save Event Day"}
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}

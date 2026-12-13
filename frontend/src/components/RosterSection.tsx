@@ -1,11 +1,19 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import {
+  aiPlanRoster,
   createMembership,
   deleteMembership,
+  getAiRosterStatus,
   listMemberships,
   updateMembership,
 } from "../api/client";
-import type { CampMembership, MembershipRole, Team } from "../types";
+import { showToast } from "../toast";
+import type {
+  AiRosterAssignment,
+  CampMembership,
+  MembershipRole,
+  Team,
+} from "../types";
 
 interface Props {
   campId: number;
@@ -18,12 +26,57 @@ const ROLES: { value: MembershipRole; label: string }[] = [
   { value: "coord", label: "Coord" },
 ];
 
+function parseBulkNames(raw: string): string[] {
+  return raw
+    .split(/[\r\n,]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
+
+function pickBalancedTeamId(
+  teams: Team[],
+  counts: Map<number, number>,
+): number | null {
+  if (teams.length === 0) return null;
+  let chosen = teams[0].id;
+  let minCount = counts.get(chosen) ?? 0;
+  for (let i = 1; i < teams.length; i += 1) {
+    const tid = teams[i].id;
+    const c = counts.get(tid) ?? 0;
+    if (c < minCount) {
+      minCount = c;
+      chosen = tid;
+    }
+  }
+  counts.set(chosen, minCount + 1);
+  return chosen;
+}
+
 export function RosterSection({ campId, teams }: Props) {
   const [memberships, setMemberships] = useState<CampMembership[]>([]);
   const [fullName, setFullName] = useState("");
   const [role, setRole] = useState<MembershipRole>("leader");
   const [teamId, setTeamId] = useState("");
   const [error, setError] = useState<string | null>(null);
+
+  // Bulk import & Gemini AI planner state
+  const [showBulk, setShowBulk] = useState(false);
+  const [bulkText, setBulkText] = useState("");
+  const [bulkRole, setBulkRole] = useState<MembershipRole>("leader");
+  const [bulkDistribute, setBulkDistribute] = useState(true);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
+  const [aiModel, setAiModel] = useState("gemini-2.5-flash");
+  const [aiInstructions, setAiInstructions] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiSummary, setAiSummary] = useState<string | null>(null);
+  const [aiDrafts, setAiDrafts] = useState<AiRosterAssignment[]>([]);
+
+  // Auto-balance & filter state
+  const [balancing, setBalancing] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState<"all" | MembershipRole>("all");
+  const [teamFilter, setTeamFilter] = useState<string>("all");
 
   useEffect(() => {
     let cancelled = false;
@@ -34,6 +87,16 @@ export function RosterSection({ campId, teams }: Props) {
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load roster");
       });
+    getAiRosterStatus(campId)
+      .then((status) => {
+        if (!cancelled) {
+          setAiConfigured(status.configured);
+          setAiModel(status.model);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAiConfigured(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -41,12 +104,24 @@ export function RosterSection({ campId, teams }: Props) {
 
   const validTeamIds = new Set(teams.map((t) => t.id));
 
+  // Compute per-team headcounts
+  const teamCounts = new Map<number, number>();
+  for (const t of teams) teamCounts.set(t.id, 0);
+  let unassignedCount = 0;
+  for (const m of memberships) {
+    if (m.team_id !== null && validTeamIds.has(m.team_id)) {
+      teamCounts.set(m.team_id, (teamCounts.get(m.team_id) ?? 0) + 1);
+    } else {
+      unassignedCount += 1;
+    }
+  }
+
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     try {
       const created = await createMembership(campId, {
-        full_name: fullName,
+        full_name: fullName.trim(),
         role,
         team_id: teamId ? Number(teamId) : null,
       });
@@ -56,6 +131,129 @@ export function RosterSection({ campId, teams }: Props) {
       setTeamId("");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add leader to roster");
+    }
+  }
+
+  async function handleBulkImport(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const names = parseBulkNames(bulkText);
+    if (names.length === 0) {
+      setError("Paste at least one leader name.");
+      return;
+    }
+    setError(null);
+    setBulkBusy(true);
+    try {
+      const workingCounts = new Map(teamCounts);
+      const createdList: CampMembership[] = [];
+      for (const name of names) {
+        const assignedTeamId =
+          bulkDistribute && teams.length > 0
+            ? pickBalancedTeamId(teams, workingCounts)
+            : null;
+        const created = await createMembership(campId, {
+          full_name: name,
+          role: bulkRole,
+          team_id: assignedTeamId,
+        });
+        createdList.push(created);
+      }
+      setMemberships((prev) => [...prev, ...createdList]);
+      setBulkText("");
+      setShowBulk(false);
+      showToast(
+        `Added ${createdList.length} ${createdList.length === 1 ? "leader" : "leaders"}${
+          bulkDistribute && teams.length > 0 ? " distributed evenly across teams" : ""
+        }`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to bulk import leaders");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handlePlanWithGemini() {
+    if (!bulkText.trim()) {
+      setError("Paste leader names, signup rows, or notes before planning with Gemini.");
+      return;
+    }
+    setError(null);
+    setAiLoading(true);
+    try {
+      const plan = await aiPlanRoster(campId, {
+        raw_text: bulkText.trim(),
+        instructions: aiInstructions.trim() || null,
+      });
+      setAiSummary(plan.summary);
+      setAiDrafts(plan.assignments);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gemini roster planning failed");
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
+  async function handleApplyAiPlan() {
+    if (aiDrafts.length === 0) return;
+    setError(null);
+    setBulkBusy(true);
+    try {
+      const createdList: CampMembership[] = [];
+      for (const draft of aiDrafts) {
+        const name = draft.full_name.trim();
+        if (!name) continue;
+        const created = await createMembership(campId, {
+          full_name: name,
+          role: draft.role,
+          team_id: draft.team_id !== null && validTeamIds.has(draft.team_id) ? draft.team_id : null,
+        });
+        createdList.push(created);
+      }
+      setMemberships((prev) => [...prev, ...createdList]);
+      setAiDrafts([]);
+      setAiSummary(null);
+      setBulkText("");
+      setAiInstructions("");
+      setShowBulk(false);
+      showToast(
+        `Applied ${createdList.length} Gemini-planned ${createdList.length === 1 ? "assignment" : "assignments"}`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to apply AI roster plan");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handleAutoBalance() {
+    const unassigned = memberships.filter(
+      (m) => m.team_id === null || !validTeamIds.has(m.team_id),
+    );
+    if (unassigned.length === 0 || teams.length === 0) return;
+    setError(null);
+    setBalancing(true);
+    try {
+      const workingCounts = new Map(teamCounts);
+      const updatedById = new Map<number, CampMembership>();
+      for (const m of unassigned) {
+        const nextTeamId = pickBalancedTeamId(teams, workingCounts);
+        if (nextTeamId === null) break;
+        const updated = await updateMembership(campId, m.leader_id, {
+          team_id: nextTeamId,
+        });
+        updatedById.set(m.leader_id, updated);
+      }
+      setMemberships((prev) =>
+        prev.map((m) => updatedById.get(m.leader_id) ?? m),
+      );
+      showToast(
+        `Assigned ${updatedById.size} unassigned ${updatedById.size === 1 ? "leader" : "leaders"} evenly`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to balance teams");
+    } finally {
+      setBalancing(false);
     }
   }
 
@@ -95,15 +293,315 @@ export function RosterSection({ campId, teams }: Props) {
     }
   }
 
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+  const visibleMemberships = memberships.filter((m) => {
+    if (roleFilter !== "all" && m.role !== roleFilter) return false;
+    if (teamFilter === "unassigned") {
+      if (m.team_id !== null && validTeamIds.has(m.team_id)) return false;
+    } else if (teamFilter !== "all") {
+      if (String(m.team_id ?? "") !== teamFilter) return false;
+    }
+    if (normalizedSearch && !m.leader_name.toLowerCase().includes(normalizedSearch)) {
+      return false;
+    }
+    return true;
+  });
+
+  const bulkParsedCount = parseBulkNames(bulkText).length;
+
   return (
     <section style={{ marginTop: "2rem" }}>
-      <h2>Roster &amp; Roles</h2>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap",
+          marginBottom: "12px",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "baseline", gap: "8px" }}>
+          <h2 style={{ margin: 0 }}>Roster &amp; Roles</h2>
+          <span
+            className="muted"
+            style={{ fontVariantNumeric: "tabular-nums", fontSize: "0.95rem", fontWeight: 700 }}
+          >
+            {memberships.length}
+          </span>
+        </div>
+        <div className="row-actions">
+          {unassignedCount > 0 && teams.length > 0 && (
+            <button
+              type="button"
+              className="btn-compact"
+              disabled={balancing}
+              onClick={handleAutoBalance}
+            >
+              {balancing
+                ? "Balancing..."
+                : `Auto-balance unassigned (${unassignedCount})`}
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn-compact"
+            onClick={() => setShowBulk((v) => !v)}
+          >
+            {showBulk ? "Close Bulk Add" : "Bulk Add Leaders"}
+          </button>
+        </div>
+      </div>
+
+      {/* Team Headcount Distribution Strip */}
+      {(teams.length > 0 || memberships.length > 0) && (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: "8px",
+            marginBottom: "16px",
+            padding: "10px 12px",
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-md)",
+            fontSize: "0.85rem",
+          }}
+        >
+          {teams.map((t) => {
+            const count = teamCounts.get(t.id) ?? 0;
+            const isSelected = teamFilter === String(t.id);
+            return (
+              <button
+                key={t.id}
+                type="button"
+                className="btn-compact"
+                onClick={() =>
+                  setTeamFilter((prev) => (prev === String(t.id) ? "all" : String(t.id)))
+                }
+                style={{
+                  minHeight: "28px",
+                  padding: "2px 8px",
+                  fontSize: "0.8rem",
+                  borderColor: isSelected ? "var(--accent)" : "var(--border)",
+                  background: isSelected ? "var(--accent-subtle)" : "var(--bg)",
+                  color: isSelected ? "var(--accent)" : "var(--text-primary)",
+                  fontVariantNumeric: "tabular-nums",
+                }}
+              >
+                {t.name}: <strong>{count}</strong>
+              </button>
+            );
+          })}
+          {unassignedCount > 0 && (
+            <button
+              type="button"
+              className="btn-compact"
+              onClick={() =>
+                setTeamFilter((prev) => (prev === "unassigned" ? "all" : "unassigned"))
+              }
+              style={{
+                minHeight: "28px",
+                padding: "2px 8px",
+                fontSize: "0.8rem",
+                borderColor: teamFilter === "unassigned" ? "var(--warning)" : "var(--border)",
+                background: teamFilter === "unassigned" ? "var(--warning-subtle)" : "var(--bg)",
+                color: "var(--text-muted)",
+                fontVariantNumeric: "tabular-nums",
+              }}
+            >
+              Unassigned: <strong>{unassignedCount}</strong>
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Collapsible Bulk Import & Gemini AI Planner */}
+      {showBulk && (
+        <div
+          style={{
+            padding: "16px",
+            marginBottom: "16px",
+            background: "var(--surface)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius-lg)",
+            display: "flex",
+            flexDirection: "column",
+            gap: "12px",
+          }}
+        >
+          <form onSubmit={handleBulkImport} className="form-stack">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "8px", flexWrap: "wrap" }}>
+              <strong>Bulk Add &amp; Gemini Roster Planner</strong>
+              <span className="muted" style={{ fontSize: "0.85rem", fontVariantNumeric: "tabular-nums" }}>
+                {bulkParsedCount} {bulkParsedCount === 1 ? "line" : "lines"} · {aiConfigured ? `Gemini ready (${aiModel})` : "Set GEMINI_API_KEY for AI"}
+              </span>
+            </div>
+            <textarea
+              aria-label="Leader names or signup sheet rows"
+              placeholder="Paste leader names (one per line) or messy signup notes with preferences/roles for Gemini AI"
+              rows={5}
+              value={bulkText}
+              onChange={(e) => setBulkText(e.target.value)}
+              style={{ width: "100%", resize: "vertical", fontFamily: "inherit" }}
+              required
+            />
+            <input
+              aria-label="Gemini assignment instructions"
+              placeholder="Optional Gemini instructions (e.g., split 40 leaders evenly, pair returning leaders with Grade 3–4)"
+              maxLength={500}
+              value={aiInstructions}
+              onChange={(e) => setAiInstructions(e.target.value)}
+            />
+            <div style={{ display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+              <select
+                aria-label="Default role for bulk import"
+                value={bulkRole}
+                onChange={(e) => setBulkRole(e.target.value as MembershipRole)}
+              >
+                {ROLES.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    Role: {r.label}
+                  </option>
+                ))}
+              </select>
+              {teams.length > 0 && (
+                <label style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "0.875rem", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={bulkDistribute}
+                    onChange={(e) => setBulkDistribute(e.target.checked)}
+                    style={{ width: "16px", height: "16px", minHeight: "auto", margin: 0 }}
+                  />
+                  <span>Distribute evenly across {teams.length} {teams.length === 1 ? "team" : "teams"}</span>
+                </label>
+              )}
+              <button
+                type="button"
+                className="btn-primary"
+                disabled={aiLoading || bulkBusy || !bulkText.trim()}
+                onClick={handlePlanWithGemini}
+              >
+                {aiLoading ? "Planning with Gemini..." : "Plan with Gemini AI"}
+              </button>
+              <button type="submit" disabled={bulkBusy || aiLoading || bulkParsedCount === 0}>
+                {bulkBusy ? "Adding..." : `Quick Add (${bulkParsedCount || 0})`}
+              </button>
+            </div>
+          </form>
+
+          {aiDrafts.length > 0 && (
+            <div
+              style={{
+                borderTop: "1px solid var(--border)",
+                paddingTop: "12px",
+                display: "flex",
+                flexDirection: "column",
+                gap: "10px",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                <div>
+                  <strong>Gemini Preview ({aiDrafts.length})</strong>
+                  {aiSummary && (
+                    <p className="muted" style={{ margin: "2px 0 0", fontSize: "0.85rem" }}>
+                      {aiSummary}
+                    </p>
+                  )}
+                </div>
+                <div className="row-actions">
+                  <button
+                    type="button"
+                    className="btn-compact btn-ghost"
+                    disabled={bulkBusy}
+                    onClick={() => {
+                      setAiDrafts([]);
+                      setAiSummary(null);
+                    }}
+                  >
+                    Discard
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-compact btn-primary"
+                    disabled={bulkBusy}
+                    onClick={handleApplyAiPlan}
+                  >
+                    {bulkBusy ? "Applying..." : `Apply All (${aiDrafts.length})`}
+                  </button>
+                </div>
+              </div>
+              <ul>
+                {aiDrafts.map((draft, idx) => (
+                  <li key={`${draft.full_name}-${idx}`} className="list-row">
+                    <div className="list-row-main" style={{ minWidth: 0 }}>
+                      <strong style={{ overflowWrap: "anywhere" }}>{draft.full_name}</strong>
+                      {draft.reason && (
+                        <div className="muted" style={{ fontSize: "0.8rem", overflowWrap: "anywhere" }}>
+                          {draft.reason}
+                        </div>
+                      )}
+                    </div>
+                    <div className="row-actions" style={{ flexWrap: "wrap" }}>
+                      <select
+                        aria-label={`Planned role for ${draft.full_name}`}
+                        value={draft.role}
+                        style={{ minHeight: "2rem" }}
+                        onChange={(e) => {
+                          const nextRole = e.target.value as MembershipRole;
+                          setAiDrafts((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, role: nextRole } : item)),
+                          );
+                        }}
+                      >
+                        {ROLES.map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label={`Planned team for ${draft.full_name}`}
+                        value={draft.team_id ?? ""}
+                        style={{ minHeight: "2rem" }}
+                        onChange={(e) => {
+                          const nextTid = e.target.value ? Number(e.target.value) : null;
+                          setAiDrafts((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, team_id: nextTid } : item)),
+                          );
+                        }}
+                      >
+                        <option value="">No team</option>
+                        {teams.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="btn-compact btn-ghost"
+                        onClick={() => setAiDrafts((prev) => prev.filter((_, i) => i !== idx))}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Single Leader Add Form */}
       <form
         onSubmit={handleSubmit}
-        style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}
+        style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}
       >
         <input
           placeholder="Leader full name"
+          maxLength={120}
           value={fullName}
           onChange={(e) => setFullName(e.target.value)}
           required
@@ -133,45 +631,120 @@ export function RosterSection({ campId, teams }: Props) {
         </select>
         <button type="submit">Add to Roster</button>
       </form>
-      {error && <p style={{ color: "red" }}>{error}</p>}
+
+      {/* Search & Filter Controls (shown when roster has > 5 leaders) */}
+      {memberships.length > 5 && (
+        <div
+          style={{
+            display: "flex",
+            gap: "8px",
+            flexWrap: "wrap",
+            alignItems: "center",
+            marginBottom: "12px",
+          }}
+        >
+          <input
+            aria-label="Search roster"
+            placeholder="Filter by name"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            style={{ flex: "1 1 12rem", minHeight: "2.25rem" }}
+          />
+          <select
+            aria-label="Filter by role"
+            value={roleFilter}
+            onChange={(e) => setRoleFilter(e.target.value as "all" | MembershipRole)}
+            style={{ minHeight: "2.25rem" }}
+          >
+            <option value="all">All roles</option>
+            {ROLES.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Filter by team"
+            value={teamFilter}
+            onChange={(e) => setTeamFilter(e.target.value)}
+            style={{ minHeight: "2.25rem" }}
+          >
+            <option value="all">All teams</option>
+            <option value="unassigned">Unassigned</option>
+            {teams.map((t) => (
+              <option key={t.id} value={String(t.id)}>
+                {t.name} ({teamCounts.get(t.id) ?? 0})
+              </option>
+            ))}
+          </select>
+          {(searchQuery || roleFilter !== "all" || teamFilter !== "all") && (
+            <button
+              type="button"
+              className="btn-compact btn-ghost"
+              onClick={() => {
+                setSearchQuery("");
+                setRoleFilter("all");
+                setTeamFilter("all");
+              }}
+            >
+              Reset
+            </button>
+          )}
+        </div>
+      )}
+
+      {error && <p style={{ color: "var(--danger)", marginBottom: "8px" }}>{error}</p>}
+
       {memberships.length === 0 ? (
-        <p>No leaders in roster yet.</p>
+        <p className="muted">No leaders in roster yet.</p>
+      ) : visibleMemberships.length === 0 ? (
+        <p className="muted">No leaders match the current filter.</p>
       ) : (
         <ul>
-          {memberships.map((m) => (
-            <li
-              key={m.leader_id}
-              style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap", marginBottom: "0.4rem" }}
-            >
-              <strong>{m.leader_name}</strong>
-              <select
-                aria-label={`Role for ${m.leader_name}`}
-                value={m.role}
-                onChange={(e) =>
-                  handleRoleChange(m.leader_id, e.target.value as MembershipRole)
-                }
+          {visibleMemberships.map((m) => (
+            <li key={m.leader_id} className="list-row">
+              <strong
+                className="list-row-main"
+                style={{ minWidth: 0, overflowWrap: "anywhere" }}
               >
-                {ROLES.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label={`Team for ${m.leader_name}`}
-                value={m.team_id !== null && validTeamIds.has(m.team_id) ? m.team_id : ""}
-                onChange={(e) => handleTeamChange(m.leader_id, e.target.value)}
-              >
-                <option value="">No team</option>
-                {teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-              <button type="button" onClick={() => handleDelete(m.leader_id)}>
-                Remove
-              </button>
+                {m.leader_name}
+              </strong>
+              <div className="row-actions" style={{ flexWrap: "wrap" }}>
+                <select
+                  aria-label={`Role for ${m.leader_name}`}
+                  value={m.role}
+                  style={{ minHeight: "2.1rem" }}
+                  onChange={(e) =>
+                    handleRoleChange(m.leader_id, e.target.value as MembershipRole)
+                  }
+                >
+                  {ROLES.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={`Team for ${m.leader_name}`}
+                  value={m.team_id !== null && validTeamIds.has(m.team_id) ? String(m.team_id) : ""}
+                  style={{ minHeight: "2.1rem" }}
+                  onChange={(e) => handleTeamChange(m.leader_id, e.target.value)}
+                >
+                  <option value="">No team</option>
+                  {teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn-compact btn-ghost"
+                  onClick={() => handleDelete(m.leader_id)}
+                >
+                  Remove
+                </button>
+              </div>
             </li>
           ))}
         </ul>

@@ -77,61 +77,78 @@ export function BlockResources({ campId, calendarId, blockId }: Props) {
   }
 
   return (
-    <div style={{ marginTop: "8px", paddingLeft: "16px" }}>
+    <div style={{ marginTop: "8px" }}>
+      <div className="muted" style={{ fontSize: "0.8rem", fontWeight: 700, marginBottom: "8px" }}>
+        Attached Links &amp; Drive Resources
+      </div>
       <form
         onSubmit={handleSubmit}
-        style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.5rem" }}
+        style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "8px" }}
       >
-        <select value={kind} onChange={(e) => setKind(e.target.value as ResourceKind)}>
+        <select
+          aria-label="Resource type"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as ResourceKind)}
+          style={{ minHeight: "2.25rem" }}
+        >
           <option value="slides">Slides</option>
-          <option value="materials">Materials</option>
+          <option value="materials">Lesson / Game Doc</option>
         </select>
         <input
-          placeholder="Label"
+          placeholder="Resource title"
+          maxLength={120}
           value={label}
           onChange={(e) => setLabel(e.target.value)}
+          style={{ minHeight: "2.25rem" }}
           required
         />
         <input
           type="url"
           placeholder="https://..."
+          maxLength={2048}
           value={url}
           onChange={(e) => setUrl(e.target.value)}
+          style={{ minHeight: "2.25rem" }}
           required
         />
-        <button type="submit">Add Resource</button>
+        <button type="submit" className="btn-compact">Add Link</button>
       </form>
-      {error && <p style={{ color: "red" }}>{error}</p>}
+      {error && <p style={{ color: "var(--danger)", marginBottom: "8px" }}>{error}</p>}
       {resources.length === 0 ? (
-        <p style={{ margin: "0.25rem 0" }}>No resources yet.</p>
+        <p className="muted" style={{ margin: "4px 0", fontSize: "0.875rem" }}>No attached links yet.</p>
       ) : (
-        <ul style={{ margin: "0.25rem 0" }}>
+        <ul style={{ margin: "4px 0" }}>
           {resources.map((res) => (
-            <li key={res.id} style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap" }}>
-              <span>[{res.kind}]</span>
-              <a href={res.url} target="_blank" rel="noreferrer">
-                {res.label}
-              </a>
-              <button
-                type="button"
-                disabled={syncingId === res.id}
-                onClick={() => handleSyncToDrive(res.id)}
-              >
-                {syncingId === res.id ? "Syncing..." : "Sync to Drive"}
-              </button>
-              <button type="button" onClick={() => handleDelete(res.id)}>
-                Delete
-              </button>
-              {syncedMap[res.id] && (
-                <a
-                  href={syncedMap[res.id].drive_file_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{ fontSize: "0.85rem", color: "var(--success)" }}
-                >
-                  Synced to {syncedMap[res.id].folder_path}
+            <li key={res.id} className="list-row">
+              <div className="list-row-main" style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                <span className="meta-tag">{res.kind === "slides" ? "Slides" : "Doc"}</span>
+                <a href={res.url} target="_blank" rel="noreferrer" style={{ overflowWrap: "anywhere" }}>
+                  {res.label}
                 </a>
-              )}
+                {syncedMap[res.id] && (
+                  <a
+                    href={syncedMap[res.id].drive_file_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ fontSize: "0.8rem", color: "var(--success)" }}
+                  >
+                    Synced to {syncedMap[res.id].folder_path}
+                  </a>
+                )}
+              </div>
+              <div className="row-actions">
+                <button
+                  type="button"
+                  className="btn-compact"
+                  disabled={syncingId === res.id}
+                  onClick={() => handleSyncToDrive(res.id)}
+                >
+                  {syncingId === res.id ? "Syncing..." : "Sync to Drive"}
+                </button>
+                <button type="button" className="btn-compact btn-ghost" onClick={() => handleDelete(res.id)}>
+                  Delete
+                </button>
+              </div>
             </li>
           ))}
         </ul>

@@ -1,3 +1,4 @@
+import json
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -82,6 +83,8 @@ def update_calendar(
         calendar.day_start_time = payload.day_start_time
     if payload.day_end_time is not None:
         calendar.day_end_time = payload.day_end_time
+    if payload.special_days is not None:
+        calendar.special_days_json = json.dumps(payload.special_days)
     db.commit()
     db.refresh(calendar)
     return calendar

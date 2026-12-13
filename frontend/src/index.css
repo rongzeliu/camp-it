@@ -539,6 +539,7 @@ section {
 /* Form Elements */
 input,
 select,
+textarea,
 button {
   font: inherit;
   border-radius: var(--radius-md);
@@ -546,7 +547,8 @@ button {
 }
 
 input,
-select {
+select,
+textarea {
   padding: var(--space-2) var(--space-3);
   min-height: 2.75rem;
   border: 1px solid var(--border);
@@ -595,7 +597,8 @@ form {
 }
 
 .form-stack input,
-.form-stack select {
+.form-stack select,
+.form-stack textarea {
   flex: 0 0 auto;
   width: 100%;
 }
@@ -1210,11 +1213,16 @@ code {
     left: 0;
     right: 0;
     padding: var(--space-3);
+    overflow: hidden;
   }
 
   .drp-months {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
+  }
+
+  .drp-month {
+    min-width: 0;
   }
 
   .drp-month-second {
@@ -1484,5 +1492,73 @@ code {
   td {
     border: 1px solid #cbd5e1 !important;
     color: #000000 !important;
+  }
+}
+
+/* Live "Currently" banner and timeline indicator */
+.currently-banner {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.currently-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.currently-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.925rem;
+}
+
+.currently-detail {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.currently-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.sched-now-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+  z-index: 6;
+  pointer-events: none;
+}
+
+.sched-now-line::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.sched-block.live {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+@media (max-width: 640px) {
+  .currently-banner {
+    position: sticky;
+    top: 3.5rem;
+    z-index: 25;
   }
 }
