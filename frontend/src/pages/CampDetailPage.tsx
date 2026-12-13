@@ -43,6 +43,7 @@ export function CampDetailPage() {
   const [editCode, setEditCode] = useState("");
   const [editStart, setEditStart] = useState("");
   const [editEnd, setEditEnd] = useState("");
+  const [editIncludeWeekends, setEditIncludeWeekends] = useState(true);
   const [editCampError, setEditCampError] = useState<string | null>(null);
 
   const id = Number(campId);
@@ -126,6 +127,7 @@ export function CampDetailPage() {
     setEditCode(camp.join_code);
     setEditStart(camp.start_date);
     setEditEnd(camp.end_date);
+    setEditIncludeWeekends(camp.include_weekends);
     setEditingCamp(true);
   }
 
@@ -143,6 +145,7 @@ export function CampDetailPage() {
         join_code: editCode,
         start_date: editStart,
         end_date: editEnd,
+        include_weekends: editIncludeWeekends,
       });
       setCamp(updated);
       setEditingCamp(false);
@@ -184,12 +187,31 @@ export function CampDetailPage() {
             <DateRangeField
               startDate={editStart}
               endDate={editEnd}
+              includeWeekends={editIncludeWeekends}
               onChange={(s, e) => {
                 setEditStart(s);
                 setEditEnd(e);
                 if (s && e) setEditCampError(null);
               }}
             />
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                fontSize: "0.875rem",
+                color: "var(--text-muted)",
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={editIncludeWeekends}
+                style={{ minHeight: "auto", width: "16px", height: "16px", margin: 0 }}
+                onChange={(e) => setEditIncludeWeekends(e.target.checked)}
+              />
+              <span>Weekends</span>
+            </label>
             <button type="submit">Save</button>
             <button type="button" onClick={() => setEditingCamp(false)}>
               Cancel
@@ -205,6 +227,7 @@ export function CampDetailPage() {
             <h1 style={{ margin: 0, overflowWrap: "anywhere" }}>{camp.name}</h1>
             <div className="camp-meta-row">
               <span>{formatDateRange(camp.start_date, camp.end_date)}</span>
+              {!camp.include_weekends && <span className="meta-tag">Weekdays only</span>}
               <code aria-label={showJoinCode ? "Join code" : "Join code hidden"}>
                 {showJoinCode ? camp.join_code : "••••••••"}
               </code>

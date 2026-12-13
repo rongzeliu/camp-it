@@ -5,6 +5,7 @@ export interface Camp {
   join_code: string;
   start_date: string; // ISO date string from JSON, e.g. "2027-07-01"
   end_date: string;
+  include_weekends: boolean;
   drive_folder_id: string | null;
 }
 
@@ -13,6 +14,7 @@ export interface CampCreate {
   join_code: string;
   start_date: string;
   end_date: string;
+  include_weekends?: boolean;
 }
 
 export interface CampUpdate {
@@ -20,6 +22,7 @@ export interface CampUpdate {
   join_code?: string;
   start_date?: string;
   end_date?: string;
+  include_weekends?: boolean;
 }
 
 // Leader
@@ -37,10 +40,20 @@ export interface Calendar {
   id: number;
   camp_id: number;
   name: string;
+  day_start_time: string;
+  day_end_time: string;
 }
 
 export interface CalendarCreate {
   name: string;
+  day_start_time?: string;
+  day_end_time?: string;
+}
+
+export interface CalendarUpdate {
+  name?: string;
+  day_start_time?: string;
+  day_end_time?: string;
 }
 
 // Time Block

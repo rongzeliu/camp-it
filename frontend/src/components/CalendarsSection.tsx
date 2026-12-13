@@ -12,9 +12,21 @@ interface Props {
   campId: number;
 }
 
+function formatHHMM(hhmm: string): string {
+  const [hStr, mStr] = hhmm.split(":");
+  const h = Number(hStr);
+  const m = Number(mStr);
+  if (Number.isNaN(h) || Number.isNaN(m)) return hhmm;
+  const suffix = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${suffix}`;
+}
+
 export function CalendarsSection({ campId }: Props) {
   const [calendars, setCalendars] = useState<Calendar[]>([]);
   const [name, setName] = useState("");
+  const [dayStartTime, setDayStartTime] = useState("08:30");
+  const [dayEndTime, setDayEndTime] = useState("16:30");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +41,11 @@ export function CalendarsSection({ campId }: Props) {
     e.preventDefault();
     setError(null);
     try {
-      const created = await createCalendar(campId, { name });
+      const created = await createCalendar(campId, {
+        name,
+        day_start_time: dayStartTime,
+        day_end_time: dayEndTime,
+      });
       setCalendars((prev) => [...prev, created]);
       setName("");
     } catch (err) {
@@ -63,13 +79,31 @@ export function CalendarsSection({ campId }: Props) {
   return (
     <section>
       <h2>Calendars</h2>
-      <form onSubmit={handleSubmit} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.75rem" }}>
+      <form onSubmit={handleSubmit} style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "12px" }}>
         <input
           placeholder="Calendar name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
         />
+        <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "0.875rem", color: "var(--text-muted)" }}>
+          <span>Hours</span>
+          <input
+            type="time"
+            aria-label="Daily start time"
+            value={dayStartTime}
+            onChange={(e) => setDayStartTime(e.target.value)}
+            required
+          />
+          <span>to</span>
+          <input
+            type="time"
+            aria-label="Daily end time"
+            value={dayEndTime}
+            onChange={(e) => setDayEndTime(e.target.value)}
+            required
+          />
+        </label>
         <button type="submit">Add Calendar</button>
       </form>
       {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
@@ -97,9 +131,12 @@ export function CalendarsSection({ campId }: Props) {
                 </form>
               ) : (
                 <>
-                  <Link to={`/camps/${campId}/calendars/${cal.id}`} className="list-row-main">
-                    {cal.name}
-                  </Link>
+                  <div className="list-row-main">
+                    <Link to={`/camps/${campId}/calendars/${cal.id}`}>{cal.name}</Link>
+                    <span className="muted" style={{ marginLeft: "8px", fontSize: "0.85rem" }}>
+                      {formatHHMM(cal.day_start_time)} – {formatHHMM(cal.day_end_time)}
+                    </span>
+                  </div>
                   <div className="row-actions">
                     <button
                       type="button"

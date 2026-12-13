@@ -13,6 +13,7 @@ import {
   listTimeBlocks,
   setResponsibleLeader,
   shiftTimeBlocks,
+  updateCalendar,
   updateTimeBlock,
 } from "../api/client";
 import { BlockResources } from "../components/BlockResources";
@@ -325,6 +326,15 @@ export function CalendarPage() {
     setAssignments((prev) =>
       prev.filter((a) => !(a.time_block_id === blockId && a.class_id === classId)),
     );
+  }
+
+  async function handleUpdateCalendarHours(dayStartTime: string, dayEndTime: string) {
+    const updated = await updateCalendar(cId, calId, {
+      day_start_time: dayStartTime,
+      day_end_time: dayEndTime,
+    });
+    setCalendar(updated);
+    showToast("Calendar hours updated");
   }
 
   async function handleGridCreateBlock(data: {
@@ -735,6 +745,9 @@ export function CalendarPage() {
           calendarId={calId}
           campStartDate={camp?.start_date ?? ""}
           campEndDate={camp?.end_date ?? ""}
+          includeWeekends={camp?.include_weekends ?? true}
+          dayStartTime={calendar.day_start_time}
+          dayEndTime={calendar.day_end_time}
           blocks={sortedBlocks}
           classes={classes}
           stations={stations}
@@ -743,6 +756,7 @@ export function CalendarPage() {
           canEdit={canEditStructure}
           canAssignResponsible={canAssignResponsible}
           actorLeaderId={session?.leader_id ?? null}
+          onUpdateHours={handleUpdateCalendarHours}
           onCreateBlock={handleGridCreateBlock}
           onUpdateBlock={handleGridUpdateBlock}
           onDeleteBlock={handleGridDeleteBlock}

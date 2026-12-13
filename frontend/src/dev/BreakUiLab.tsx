@@ -475,6 +475,9 @@ export function BreakUiLab() {
         calendarId={1}
         campStartDate={schedStart}
         campEndDate={schedEnd}
+        includeWeekends={true}
+        dayStartTime="08:30"
+        dayEndTime="16:30"
         blocks={data.blocks}
         classes={data.classes}
         stations={data.stations}

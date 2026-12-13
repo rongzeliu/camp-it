@@ -29,7 +29,13 @@ def create_camps(
     actor_leader_id: int | None = Depends(get_actor_leader_id),
     db: Session = Depends(get_db),
 ):
-    db_camp = models.Camp(name = camp.name, join_code = camp.join_code, start_date = camp.start_date, end_date = camp.end_date)
+    db_camp = models.Camp(
+        name=camp.name,
+        join_code=camp.join_code,
+        start_date=camp.start_date,
+        end_date=camp.end_date,
+        include_weekends=camp.include_weekends,
+    )
     db.add(db_camp)
     db.flush()
     if actor_leader_id is not None:
@@ -155,6 +161,7 @@ def clone_camp_structure(
         join_code=payload.join_code,
         start_date=payload.start_date,
         end_date=payload.end_date,
+        include_weekends=payload.include_weekends,
     )
     try:
         db.add(new_camp)

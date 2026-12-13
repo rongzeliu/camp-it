@@ -13,6 +13,9 @@ interface Props {
   calendarId: number;
   campStartDate: string;
   campEndDate: string;
+  includeWeekends: boolean;
+  dayStartTime: string;
+  dayEndTime: string;
   blocks: TimeBlock[];
   classes: CampClass[];
   stations: Station[];
@@ -21,6 +24,7 @@ interface Props {
   canEdit: boolean;
   canAssignResponsible: boolean;
   actorLeaderId: number | null;
+  onUpdateHours?: (dayStartTime: string, dayEndTime: string) => Promise<void>;
   onCreateBlock: (data: {
     title: string;
     starts_at: string;
@@ -41,12 +45,20 @@ interface Props {
   onCopyDay: (sourceDayKey: string, targetDayKeys: string[]) => Promise<number>;
 }
 
-const START_HOUR = 7;
-const END_HOUR = 21;
+const START_HOUR = 6;
+const END_HOUR = 22;
 const TOTAL_HOURS = END_HOUR - START_HOUR;
 const PX_PER_HOUR = 88;
 const SNAP_MINUTES = 15;
 const GRID_HEIGHT = TOTAL_HOURS * PX_PER_HOUR;
+
+function hhmmToMinutes(hhmm: string, fallbackMin: number): number {
+  const parts = hhmm.split(":").map(Number);
+  if (parts.length !== 2 || Number.isNaN(parts[0]) || Number.isNaN(parts[1])) {
+    return fallbackMin;
+  }
+  return Math.max(START_HOUR * 60, Math.min(END_HOUR * 60, parts[0] * 60 + parts[1]));
+}
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
@@ -57,7 +69,12 @@ function getLocalDayKey(iso: string): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
 }
 
-function buildDayKeys(startIso: string, endIso: string, blocks: TimeBlock[]): string[] {
+function buildDayKeys(
+  startIso: string,
+  endIso: string,
+  includeWeekends: boolean,
+  blocks: TimeBlock[],
+): string[] {
   const keys = new Set<string>();
   const sParts = startIso.split("-").map(Number);
   const eParts = endIso.split("-").map(Number);
@@ -66,7 +83,10 @@ function buildDayKeys(startIso: string, endIso: string, blocks: TimeBlock[]): st
     const end = new Date(eParts[0], eParts[1] - 1, eParts[2]);
     let guard = 0;
     while (cur <= end && guard < 31) {
-      keys.add(`${cur.getFullYear()}-${pad2(cur.getMonth() + 1)}-${pad2(cur.getDate())}`);
+      const dow = cur.getDay();
+      if (includeWeekends || (dow !== 0 && dow !== 6)) {
+        keys.add(`${cur.getFullYear()}-${pad2(cur.getMonth() + 1)}-${pad2(cur.getDate())}`);
+      }
       cur.setDate(cur.getDate() + 1);
       guard += 1;
     }
@@ -161,6 +181,9 @@ export function InteractiveScheduleGrid({
   calendarId,
   campStartDate,
   campEndDate,
+  includeWeekends,
+  dayStartTime,
+  dayEndTime,
   blocks,
   classes,
   stations,
@@ -169,15 +192,28 @@ export function InteractiveScheduleGrid({
   canEdit,
   canAssignResponsible,
   actorLeaderId,
+  onUpdateHours,
   onCreateBlock,
   onUpdateBlock,
   onDeleteBlock,
   onSetResponsible,
   onCopyDay,
 }: Props) {
+  const activeStartMin = useMemo(() => hhmmToMinutes(dayStartTime, 8 * 60 + 30), [dayStartTime]);
+  const activeEndMin = useMemo(
+    () => Math.max(activeStartMin + SNAP_MINUTES, hhmmToMinutes(dayEndTime, 16 * 60 + 30)),
+    [dayEndTime, activeStartMin],
+  );
+
+  const [draftHours, setDraftHours] = useState<{ start: string; end: string } | null>(null);
+  const [savingHours, setSavingHours] = useState(false);
+
+  const hoursStart = draftHours?.start ?? dayStartTime;
+  const hoursEnd = draftHours?.end ?? dayEndTime;
+
   const dayKeys = useMemo(
-    () => buildDayKeys(campStartDate, campEndDate, blocks),
-    [campStartDate, campEndDate, blocks],
+    () => buildDayKeys(campStartDate, campEndDate, includeWeekends, blocks),
+    [campStartDate, campEndDate, includeWeekends, blocks],
   );
 
   const columnRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -244,6 +280,11 @@ export function InteractiveScheduleGrid({
     return snapMinutes(rawMin);
   }
 
+  function clientYToActiveMinutes(dayKey: string, clientY: number): number {
+    const raw = clientYToMinutes(dayKey, clientY);
+    return Math.max(activeStartMin, Math.min(activeEndMin, raw));
+  }
+
   function findDayKeyAtClientX(clientX: number, fallback: string): string {
     for (const [key, el] of columnRefs.current.entries()) {
       const rect = el.getBoundingClientRect();
@@ -262,7 +303,7 @@ export function InteractiveScheduleGrid({
       if (!cur) return;
 
       if (cur.kind === "create") {
-        const nextMin = clientYToMinutes(cur.dayKey, e.clientY);
+        const nextMin = clientYToActiveMinutes(cur.dayKey, e.clientY);
         if (nextMin !== cur.currentMin) {
           const updated: DragAction = { ...cur, currentMin: nextMin };
           dragRef.current = updated;
@@ -279,8 +320,8 @@ export function InteractiveScheduleGrid({
         const targetDay = findDayKeyAtClientX(e.clientX, cur.dayKey);
         const pointerMin = clientYToMinutes(targetDay, e.clientY);
         const rawStart = snapMinutes(pointerMin - cur.offsetMin);
-        const maxStart = END_HOUR * 60 - cur.durationMin;
-        const startMin = Math.max(START_HOUR * 60, Math.min(maxStart, rawStart));
+        const maxStart = Math.max(activeStartMin, activeEndMin - cur.durationMin);
+        const startMin = Math.max(activeStartMin, Math.min(maxStart, rawStart));
         const updated: DragAction = { ...cur, dayKey: targetDay, startMin, moved: true };
         dragRef.current = updated;
         setDrag(updated);
@@ -288,8 +329,8 @@ export function InteractiveScheduleGrid({
       }
 
       if (cur.kind === "resize") {
-        const pointerMin = clientYToMinutes(cur.dayKey, e.clientY);
-        const endMin = Math.max(cur.startMin + SNAP_MINUTES, Math.min(END_HOUR * 60, pointerMin));
+        const pointerMin = clientYToActiveMinutes(cur.dayKey, e.clientY);
+        const endMin = Math.max(cur.startMin + SNAP_MINUTES, Math.min(activeEndMin, pointerMin));
         if (endMin !== cur.endMin) {
           const updated: DragAction = { ...cur, endMin };
           dragRef.current = updated;
@@ -312,7 +353,7 @@ export function InteractiveScheduleGrid({
             ? startMin + 45
             : Math.max(cur.anchorMin, cur.currentMin),
         );
-        const clampedEnd = Math.min(END_HOUR * 60, endMin);
+        const clampedEnd = Math.min(activeEndMin, endMin);
         setDraftCreate({ dayKey: cur.dayKey, startMin, endMin: clampedEnd });
         setDraftTitle("");
         setDraftDesc("");
@@ -361,8 +402,10 @@ export function InteractiveScheduleGrid({
   function handleTrackPointerDown(dayKey: string, e: React.PointerEvent<HTMLDivElement>) {
     if (!canEdit || e.button !== 0) return;
     if ((e.target as HTMLElement).closest("button")) return;
+    const rawMin = clientYToMinutes(dayKey, e.clientY);
+    if (rawMin < activeStartMin || rawMin >= activeEndMin) return;
     e.preventDefault();
-    const anchorMin = clientYToMinutes(dayKey, e.clientY);
+    const anchorMin = rawMin;
     const next: DragAction = {
       kind: "create",
       dayKey,
@@ -482,6 +525,14 @@ export function InteractiveScheduleGrid({
   async function handleSaveDetails(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!selectedBlock) return;
+    const sMin = hhmmToMinutes(editStartTime, -1);
+    const eMin = hhmmToMinutes(editEndTime, -1);
+    if (sMin < activeStartMin || eMin > activeEndMin || sMin >= eMin) {
+      setGridError(
+        `Time block must stay within calendar hours (${formatMinutesLabel(activeStartMin)} – ${formatMinutesLabel(activeEndMin)}).`,
+      );
+      return;
+    }
     setGridError(null);
     try {
       await onUpdateBlock(selectedBlock.id, {
@@ -496,17 +547,71 @@ export function InteractiveScheduleGrid({
     }
   }
 
+  async function handleSaveHours(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!onUpdateHours) return;
+    setSavingHours(true);
+    setGridError(null);
+    try {
+      await onUpdateHours(hoursStart, hoursEnd);
+      setDraftHours(null);
+    } catch (err) {
+      setGridError(err instanceof Error ? err.message : "Failed to update calendar hours");
+    } finally {
+      setSavingHours(false);
+    }
+  }
+
+  const topOutsideHeight = Math.max(0, ((activeStartMin - START_HOUR * 60) / 60) * PX_PER_HOUR);
+  const bottomOutsideTop = ((activeEndMin - START_HOUR * 60) / 60) * PX_PER_HOUR;
+  const bottomOutsideHeight = Math.max(0, GRID_HEIGHT - bottomOutsideTop);
+
   return (
     <section className={drag ? "sched-dragging" : undefined}>
       <div className="sched-toolbar">
         <div>
           <h2 style={{ margin: 0 }}>Schedule Builder</h2>
           <p className="muted" style={{ fontSize: "0.875rem", margin: "4px 0 0" }}>
+            Active hours: {formatMinutesLabel(activeStartMin)} – {formatMinutesLabel(activeEndMin)}
+            {!includeWeekends ? " · Weekdays only" : ""}.{" "}
             {canEdit
-              ? "Drag on any day to add a block. Drag blocks to move, drag the bottom edge to resize, or click to inspect."
-              : "Click any block to inspect details, rotations, and resources."}
+              ? "Drag inside active hours to add or move blocks."
+              : "Click any block to inspect details."}
           </p>
         </div>
+
+        {canEdit && onUpdateHours && (
+          <form
+            onSubmit={handleSaveHours}
+            className="no-print"
+            style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}
+          >
+            <input
+              type="time"
+              aria-label="Calendar start time"
+              value={hoursStart}
+              onChange={(e) => setDraftHours({ start: e.target.value, end: hoursEnd })}
+              style={{ minHeight: "2.25rem", padding: "4px 8px" }}
+              required
+            />
+            <span className="muted">to</span>
+            <input
+              type="time"
+              aria-label="Calendar end time"
+              value={hoursEnd}
+              onChange={(e) => setDraftHours({ start: hoursStart, end: e.target.value })}
+              style={{ minHeight: "2.25rem", padding: "4px 8px" }}
+              required
+            />
+            <button
+              type="submit"
+              className="btn-compact"
+              disabled={savingHours || (hoursStart === dayStartTime && hoursEnd === dayEndTime)}
+            >
+              {savingHours ? "Saving..." : "Update hours"}
+            </button>
+          </form>
+        )}
       </div>
 
       {gridError && <p style={{ color: "var(--danger)", marginBottom: "12px" }}>{gridError}</p>}
@@ -580,6 +685,21 @@ export function InteractiveScheduleGrid({
                       style={{ top: `${i * PX_PER_HOUR}px`, height: `${PX_PER_HOUR}px` }}
                     />
                   ))}
+
+                  {topOutsideHeight > 0 && (
+                    <div
+                      className="sched-outside-hours sched-outside-top"
+                      style={{ top: 0, height: `${topOutsideHeight}px` }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  {bottomOutsideHeight > 0 && (
+                    <div
+                      className="sched-outside-hours sched-outside-bottom"
+                      style={{ top: `${bottomOutsideTop}px`, height: `${bottomOutsideHeight}px` }}
+                      aria-hidden="true"
+                    />
+                  )}
 
                   {/* Drag-to-create ghost block */}
                   {createPreview && (

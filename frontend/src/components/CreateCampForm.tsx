@@ -12,6 +12,7 @@ export function CreateCampForm({ onCreated }: Props) {
   const [joinCode, setJoinCode] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+  const [includeWeekends, setIncludeWeekends] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,12 +30,14 @@ export function CreateCampForm({ onCreated }: Props) {
         join_code: joinCode,
         start_date: startDate,
         end_date: endDate,
+        include_weekends: includeWeekends,
       });
       onCreated(camp);
       setName("");
       setJoinCode("");
       setStartDate("");
       setEndDate("");
+      setIncludeWeekends(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create camp");
     } finally {
@@ -60,12 +63,32 @@ export function CreateCampForm({ onCreated }: Props) {
       <DateRangeField
         startDate={startDate}
         endDate={endDate}
+        includeWeekends={includeWeekends}
         onChange={(s, e) => {
           setStartDate(s);
           setEndDate(e);
           if (s && e) setError(null);
         }}
       />
+
+      <label
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: "8px",
+          fontSize: "0.875rem",
+          color: "var(--text-muted)",
+          cursor: "pointer",
+        }}
+      >
+        <input
+          type="checkbox"
+          checked={includeWeekends}
+          style={{ minHeight: "auto", width: "16px", height: "16px", margin: 0 }}
+          onChange={(e) => setIncludeWeekends(e.target.checked)}
+        />
+        <span>Include weekends</span>
+      </label>
 
       <button type="submit" disabled={submitting} style={{ marginTop: "0.2rem" }}>
         {submitting ? "Creating..." : "Create Camp"}

@@ -24,7 +24,16 @@ def list_calendars(camp_id: int, db: Session = Depends(get_db)):
 def create_calendar(
     camp_id: int, calendar: schemas.CalendarCreate, db: Session = Depends(get_db)
 ):
-    db_calendar = models.Calendar(camp_id=camp_id, name=calendar.name)
+    if calendar.day_start_time >= calendar.day_end_time:
+        raise HTTPException(
+            status_code=400, detail="Calendar end time must be after start time"
+        )
+    db_calendar = models.Calendar(
+        camp_id=camp_id,
+        name=calendar.name,
+        day_start_time=calendar.day_start_time,
+        day_end_time=calendar.day_end_time,
+    )
     db.add(db_calendar)
     db.commit()
     db.refresh(db_calendar)
@@ -63,6 +72,16 @@ def update_calendar(
         raise HTTPException(status_code=404, detail="Calendar not found")
     if payload.name is not None:
         calendar.name = payload.name
+    next_start = payload.day_start_time or calendar.day_start_time
+    next_end = payload.day_end_time or calendar.day_end_time
+    if next_start >= next_end:
+        raise HTTPException(
+            status_code=400, detail="Calendar end time must be after start time"
+        )
+    if payload.day_start_time is not None:
+        calendar.day_start_time = payload.day_start_time
+    if payload.day_end_time is not None:
+        calendar.day_end_time = payload.day_end_time
     db.commit()
     db.refresh(calendar)
     return calendar

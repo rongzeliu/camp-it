@@ -18,6 +18,7 @@ export interface DateRangePickerProps {
   disabledDates?: Date[] | ((date: Date) => boolean);
   minDays?: number;
   maxDays?: number;
+  includeWeekends?: boolean;
 }
 
 const WEEKDAYS = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -54,6 +55,25 @@ function addMonths(d: Date, months: number): Date {
 
 function diffDays(a: Date, b: Date): number {
   return Math.round((startOfDay(b).getTime() - startOfDay(a).getTime()) / MS_PER_DAY);
+}
+
+function isWeekend(d: Date): boolean {
+  const dow = d.getDay();
+  return dow === 0 || dow === 6;
+}
+
+function countActiveDays(a: Date, b: Date, includeWeekends: boolean): number {
+  const start = a.getTime() <= b.getTime() ? startOfDay(a) : startOfDay(b);
+  const end = a.getTime() <= b.getTime() ? startOfDay(b) : startOfDay(a);
+  if (includeWeekends) {
+    return diffDays(start, end) + 1;
+  }
+  let count = 0;
+  const total = diffDays(start, end);
+  for (let i = 0; i <= total; i++) {
+    if (!isWeekend(addDays(start, i))) count += 1;
+  }
+  return count;
 }
 
 function isSameDay(a: Date | null, b: Date | null): boolean {
@@ -104,6 +124,7 @@ export function DateRangePicker({
   disabledDates,
   minDays = 1,
   maxDays,
+  includeWeekends = true,
 }: DateRangePickerProps) {
   const isControlled = value !== undefined;
   const [internalValue, setInternalValue] = useState<DateRangeValue>(() => ({
@@ -189,21 +210,21 @@ export function DateRangePicker({
       if (!isControlled) {
         setInternalValue(next);
       }
-      const days = startDate && endDate ? Math.max(0, diffDays(startDate, endDate)) + 1 : 0;
+      const days = startDate && endDate ? countActiveDays(startDate, endDate, includeWeekends) : 0;
       onChange?.({ startDate, endDate, days });
     },
-    [isControlled, onChange],
+    [isControlled, onChange, includeWeekends],
   );
 
   const computeOrderedRange = useCallback(
     (a: Date, b: Date): { start: Date; end: Date; days: number } => {
       const clamped = clampTargetAcrossDisabled(a, b);
       if (clamped.getTime() < a.getTime()) {
-        return { start: clamped, end: a, days: diffDays(clamped, a) + 1 };
+        return { start: clamped, end: a, days: countActiveDays(clamped, a, includeWeekends) };
       }
-      return { start: a, end: clamped, days: diffDays(a, clamped) + 1 };
+      return { start: a, end: clamped, days: countActiveDays(a, clamped, includeWeekends) };
     },
-    [clampTargetAcrossDisabled],
+    [clampTargetAcrossDisabled, includeWeekends],
   );
 
   const getLimitViolation = useCallback(
@@ -290,7 +311,7 @@ export function DateRangePicker({
   ]);
 
   function handleDayPointerDown(date: Date, e: React.PointerEvent<HTMLButtonElement>) {
-    if (e.button !== 0 || isDateDisabled(date)) return;
+    if (e.button !== 0 || isDateDisabled(date) || (!includeWeekends && isWeekend(date))) return;
     e.preventDefault();
     const openStart = Boolean(currentRange.startDate && !currentRange.endDate);
     setHadOpenStart(openStart);
@@ -322,7 +343,7 @@ export function DateRangePicker({
   }
 
   function handleKeyboardSelect(date: Date) {
-    if (isDateDisabled(date)) return;
+    if (isDateDisabled(date) || (!includeWeekends && isWeekend(date))) return;
     if (!currentRange.startDate || currentRange.endDate) {
       emitRange(date, null);
       return;
@@ -417,7 +438,7 @@ export function DateRangePicker({
 
     const days =
       currentRange.startDate && currentRange.endDate
-        ? Math.max(0, diffDays(currentRange.startDate, currentRange.endDate)) + 1
+        ? countActiveDays(currentRange.startDate, currentRange.endDate, includeWeekends)
         : 0;
     return {
       start: currentRange.startDate,
@@ -436,6 +457,7 @@ export function DateRangePicker({
     currentRange.endDate,
     computeOrderedRange,
     getLimitViolation,
+    includeWeekends,
   ]);
 
   const leftMonth = viewMonth;
@@ -501,7 +523,8 @@ export function DateRangePicker({
                 }
 
                 const key = dateKey(day);
-                const disabled = isDateDisabled(day);
+                const weekendExcluded = !includeWeekends && isWeekend(day);
+                const disabled = isDateDisabled(day) || weekendExcluded;
                 const isStart = isSameDay(day, displayState.start);
                 const isEnd = isSameDay(day, displayState.end);
                 const hasSpan = Boolean(
@@ -510,7 +533,8 @@ export function DateRangePicker({
                     !isSameDay(displayState.start, displayState.end),
                 );
                 const inRange = Boolean(
-                  hasSpan &&
+                  !weekendExcluded &&
+                    hasSpan &&
                     displayState.start &&
                     displayState.end &&
                     day.getTime() > displayState.start.getTime() &&
@@ -574,14 +598,20 @@ export function DateRangePicker({
       const rangeLabel = isSameDay(displayState.start, displayState.end)
         ? shortDateFmt.format(displayState.start)
         : `${shortDateFmt.format(displayState.start)} – ${shortDateFmt.format(displayState.end)}`;
-      const dayWord = displayState.days === 1 ? "day" : "days";
-      return `${rangeLabel} · ${displayState.days} ${dayWord}`;
+      const unit = includeWeekends
+        ? displayState.days === 1
+          ? "day"
+          : "days"
+        : displayState.days === 1
+          ? "weekday"
+          : "weekdays";
+      return `${rangeLabel} · ${displayState.days} ${unit}`;
     }
     if (displayState.start) {
       return `${shortDateFmt.format(displayState.start)} – Select end date`;
     }
     return "Select start and end dates";
-  }, [displayState]);
+  }, [displayState, includeWeekends]);
 
   return (
     <div

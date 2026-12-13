@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, BigInteger, Text, Date, DateTime, ForeignKey
+from sqlalchemy import Column, Integer, BigInteger, Text, Date, DateTime, ForeignKey, Boolean
 from sqlalchemy import func
 from app.database import Base
 
@@ -10,6 +10,7 @@ class Camp(Base):
     join_code = Column(Text, nullable = False, unique = True)
     start_date = Column(Date, nullable = False)
     end_date = Column(Date, nullable = False)
+    include_weekends = Column(Boolean, nullable = False, server_default = "true", default = True)
     deleted_at = Column(DateTime(timezone = True))
     drive_folder_id = Column(Text)
 
@@ -18,6 +19,8 @@ class Calendar(Base):
     id = Column(BigInteger, primary_key = True)
     camp_id = Column(BigInteger, ForeignKey("camp.id"), nullable = False)
     name = Column(Text, nullable = False)
+    day_start_time = Column(Text, nullable = False, server_default = "08:30", default = "08:30")
+    day_end_time = Column(Text, nullable = False, server_default = "16:30", default = "16:30")
 
 class Leader(Base):
     __tablename__ = "leader"

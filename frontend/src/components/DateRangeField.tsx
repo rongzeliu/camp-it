@@ -7,6 +7,7 @@ interface Props {
   endDate: string;
   onChange: (startDate: string, endDate: string) => void;
   minDays?: number;
+  includeWeekends?: boolean;
   align?: "left" | "right";
 }
 
@@ -30,6 +31,7 @@ export function DateRangeField({
   endDate,
   onChange,
   minDays = 1,
+  includeWeekends = true,
   align = "right",
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -101,7 +103,12 @@ export function DateRangeField({
           aria-label="Select camp dates"
           style={align === "left" ? { left: 0, right: "auto" } : undefined}
         >
-          <DateRangePicker value={range} onChange={handleRangeChange} minDays={minDays} />
+          <DateRangePicker
+            value={range}
+            onChange={handleRangeChange}
+            minDays={minDays}
+            includeWeekends={includeWeekends}
+          />
         </div>
       )}
     </div>

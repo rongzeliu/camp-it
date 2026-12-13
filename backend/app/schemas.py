@@ -9,6 +9,7 @@ class CampResponse(BaseModel):
     join_code: str
     start_date: date
     end_date: date
+    include_weekends: bool = True
     drive_folder_id: str | None = None
     
     model_config = {"from_attributes": True}
@@ -18,6 +19,7 @@ class CampCreate(BaseModel):
     join_code: str
     start_date: date
     end_date: date
+    include_weekends: bool = True
     
     @field_validator("name", "join_code")
     @classmethod
@@ -35,6 +37,7 @@ class CampUpdate(BaseModel):
     join_code: str | None = None
     start_date: date | None = None
     end_date: date | None = None
+    include_weekends: bool | None = None
     
     @field_validator("name", "join_code")
     @classmethod
@@ -63,15 +66,29 @@ class LeaderCreate(BaseModel):
     
 
 # Calendar
+def _validate_hhmm(value: str) -> str:
+    parts = value.strip().split(":")
+    if len(parts) != 2 or not (parts[0].isdigit() and parts[1].isdigit()):
+        raise ValueError("time must be in HH:MM format")
+    h, m = int(parts[0]), int(parts[1])
+    if not (0 <= h <= 23 and 0 <= m <= 59):
+        raise ValueError("time out of range")
+    return f"{h:02d}:{m:02d}"
+
+
 class CalendarResponse(BaseModel):
     id: int 
     camp_id: int
     name: str
+    day_start_time: str = "08:30"
+    day_end_time: str = "16:30"
     
     model_config = {"from_attributes": True}
     
 class CalendarCreate(BaseModel):
     name: str
+    day_start_time: str = "08:30"
+    day_end_time: str = "16:30"
     
     @field_validator("name")
     @classmethod
@@ -80,9 +97,23 @@ class CalendarCreate(BaseModel):
             raise ValueError("field must not be empty")
         return v.strip()
 
+    @field_validator("day_start_time", "day_end_time")
+    @classmethod
+    def valid_time(cls, v):
+        return _validate_hhmm(v)
+
 
 class CalendarUpdate(BaseModel):
     name: str | None = None
+    day_start_time: str | None = None
+    day_end_time: str | None = None
+
+    @field_validator("day_start_time", "day_end_time")
+    @classmethod
+    def valid_optional_time(cls, v):
+        if v is None:
+            return None
+        return _validate_hhmm(v)
 
     @field_validator("name")
     @classmethod

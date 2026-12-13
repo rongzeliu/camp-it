@@ -1337,6 +1337,24 @@ code {
   pointer-events: none;
 }
 
+.sched-outside-hours {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: var(--bg);
+  opacity: 0.72;
+  cursor: not-allowed;
+  z-index: 1;
+}
+
+.sched-outside-top {
+  border-bottom: 1px solid var(--border);
+}
+
+.sched-outside-bottom {
+  border-top: 1px solid var(--border);
+}
+
 .sched-ghost {
   position: absolute;
   left: 4px;
