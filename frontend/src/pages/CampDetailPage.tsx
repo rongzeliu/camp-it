@@ -17,6 +17,7 @@ import { RosterSection } from "../components/RosterSection";
 import { StationsSection } from "../components/StationsSection";
 import { TeamsSection } from "../components/TeamsSection";
 import { formatDateRange } from "../dates";
+import { showToast } from "../toast";
 import type { Camp, CampClass, Station, Team } from "../types";
 
 export function CampDetailPage() {
@@ -36,6 +37,7 @@ export function CampDetailPage() {
   const [cloneEnd, setCloneEnd] = useState("");
   const [cloneError, setCloneError] = useState<string | null>(null);
   const [editingCamp, setEditingCamp] = useState(false);
+  const [showJoinCode, setShowJoinCode] = useState(false);
   const [editName, setEditName] = useState("");
   const [editCode, setEditCode] = useState("");
   const [editStart, setEditStart] = useState("");
@@ -140,6 +142,16 @@ export function CampDetailPage() {
     }
   }
 
+  async function handleCopyJoinCode() {
+    if (!camp) return;
+    try {
+      await navigator.clipboard.writeText(camp.join_code);
+      showToast("Join code copied");
+    } catch {
+      showToast("Could not copy join code");
+    }
+  }
+
   return (
     <main>
       <CampNav campId={camp.id} />
@@ -188,8 +200,20 @@ export function CampDetailPage() {
           <div style={{ minWidth: 0 }}>
             <h1 style={{ margin: 0, overflowWrap: "anywhere" }}>{camp.name}</h1>
             <div className="camp-meta-row">
-              <code>{camp.join_code}</code>
               <span>{formatDateRange(camp.start_date, camp.end_date)}</span>
+              <code aria-label={showJoinCode ? "Join code" : "Join code hidden"}>
+                {showJoinCode ? camp.join_code : "••••••••"}
+              </code>
+              <button
+                type="button"
+                className="btn-compact btn-ghost"
+                onClick={() => setShowJoinCode((v) => !v)}
+              >
+                {showJoinCode ? "Hide" : "Show"}
+              </button>
+              <button type="button" className="btn-compact" onClick={handleCopyJoinCode}>
+                Copy code
+              </button>
             </div>
           </div>
           <button type="button" className="btn-compact" onClick={startEditingCamp}>

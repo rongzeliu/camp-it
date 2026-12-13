@@ -123,7 +123,6 @@ export function HomePage() {
                         {camp.name}
                       </Link>
                       <div className="camp-card-meta">
-                        <code>{camp.join_code}</code>
                         <span>{formatDateRange(camp.start_date, camp.end_date)}</span>
                       </div>
                     </div>
