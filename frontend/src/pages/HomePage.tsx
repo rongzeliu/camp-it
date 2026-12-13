@@ -106,9 +106,9 @@ export function HomePage() {
       <div className="home-grid">
         <div className="home-col">
           <section>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+            <div style={{ display: "flex", alignItems: "baseline", gap: "8px", marginBottom: "12px" }}>
               <h2 style={{ margin: 0 }}>Active Camps</h2>
-              <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: "0.825rem" }}>
+              <span className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: "0.875rem" }}>
                 {camps.length}
               </span>
             </div>
