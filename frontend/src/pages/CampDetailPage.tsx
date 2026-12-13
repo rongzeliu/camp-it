@@ -228,19 +228,39 @@ export function CampDetailPage() {
         <ClassesSection
           campId={camp.id}
           classes={classes}
-          onCreated={(cls) => setClasses((prev) => [...prev, cls])}
+          onCreated={(cls) => {
+            setClasses((prev) => [...prev, cls]);
+            listTeams(camp.id)
+              .then(setTeams)
+              .catch(() => {});
+          }}
           onUpdated={(cls) => setClasses((prev) => prev.map((c) => (c.id === cls.id ? cls : c)))}
-          onDeleted={(classId) => setClasses((prev) => prev.filter((c) => c.id !== classId))}
+          onDeleted={(classId) => {
+            setClasses((prev) => prev.filter((c) => c.id !== classId));
+            listTeams(camp.id)
+              .then(setTeams)
+              .catch(() => {});
+          }}
         />
 
         <StationsSection
           campId={camp.id}
           stations={stations}
-          onCreated={(station) => setStations((prev) => [...prev, station])}
+          onCreated={(station) => {
+            setStations((prev) => [...prev, station]);
+            listTeams(camp.id)
+              .then(setTeams)
+              .catch(() => {});
+          }}
           onUpdated={(station) =>
             setStations((prev) => prev.map((s) => (s.id === station.id ? station : s)))
           }
-          onDeleted={(stationId) => setStations((prev) => prev.filter((s) => s.id !== stationId))}
+          onDeleted={(stationId) => {
+            setStations((prev) => prev.filter((s) => s.id !== stationId));
+            listTeams(camp.id)
+              .then(setTeams)
+              .catch(() => {});
+          }}
         />
 
         <TeamsSection

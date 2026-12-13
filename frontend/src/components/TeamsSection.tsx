@@ -33,25 +33,30 @@ export function TeamsSection({
     if (team.station_id !== null) {
       return `Station: ${stationById.get(team.station_id) ?? `#${team.station_id}`}`;
     }
-    return "Unassigned";
+    return "General";
   }
 
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
 
-    const [kind, rawId] = assignment.split(":");
-    const targetId = Number(rawId);
-    if (!kind || Number.isNaN(targetId)) {
-      setError("Pick a class or station for this team.");
-      return;
+    let classId: number | null = null;
+    let stationId: number | null = null;
+    if (assignment) {
+      const [kind, rawId] = assignment.split(":");
+      const targetId = Number(rawId);
+      if (kind === "class" && !Number.isNaN(targetId)) {
+        classId = targetId;
+      } else if (kind === "station" && !Number.isNaN(targetId)) {
+        stationId = targetId;
+      }
     }
 
     try {
       const created = await createTeam(campId, {
         name,
-        class_id: kind === "class" ? targetId : null,
-        station_id: kind === "station" ? targetId : null,
+        class_id: classId,
+        station_id: stationId,
       });
       onCreated(created);
       setName("");
@@ -71,11 +76,12 @@ export function TeamsSection({
     }
   }
 
-  const hasTargets = classes.length > 0 || stations.length > 0;
-
   return (
     <section>
       <h2>Teams</h2>
+      <p className="muted" style={{ fontSize: "0.875rem", marginBottom: "12px" }}>
+        Classes and stations automatically create teams. Add additional general teams below.
+      </p>
       <form
         onSubmit={handleSubmit}
         style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}
@@ -84,16 +90,14 @@ export function TeamsSection({
           placeholder="Team name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          disabled={!hasTargets}
           required
         />
         <select
+          aria-label="Team assignment"
           value={assignment}
           onChange={(e) => setAssignment(e.target.value)}
-          disabled={!hasTargets}
-          required
         >
-          <option value="">Select class or station...</option>
+          <option value="">General (unassigned)</option>
           {classes.length > 0 && (
             <optgroup label="Classes">
               {classes.map((cls) => (
@@ -113,11 +117,8 @@ export function TeamsSection({
             </optgroup>
           )}
         </select>
-        <button type="submit" disabled={!hasTargets}>
-          Add Team
-        </button>
+        <button type="submit">Add Team</button>
       </form>
-      {!hasTargets && <p className="muted">Add at least one class or station before creating teams.</p>}
       {error && <p style={{ color: "var(--danger)" }}>{error}</p>}
       {teams.length === 0 ? (
         <p className="muted">No teams yet.</p>

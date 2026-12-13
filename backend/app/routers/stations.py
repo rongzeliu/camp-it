@@ -23,6 +23,15 @@ def create_station(
 ):
     db_station = models.Station(camp_id=camp_id, name=station.name)
     db.add(db_station)
+    db.flush()
+    db.add(
+        models.Team(
+            camp_id=camp_id,
+            name=db_station.name,
+            class_id=None,
+            station_id=db_station.id,
+        )
+    )
     db.commit()
     db.refresh(db_station)
     return db_station

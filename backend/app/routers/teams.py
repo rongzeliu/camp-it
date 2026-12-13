@@ -33,7 +33,7 @@ def create_team(camp_id: int, team: schemas.TeamCreate, db: Session = Depends(ge
         db.rollback()
         raise HTTPException(
             status_code=400,
-            detail="Team must link to exactly one valid class or station",
+            detail="Team cannot link to both a class and a station",
         )
     return db_team
 
@@ -75,7 +75,7 @@ def update_team(
         db.rollback()
         raise HTTPException(
             status_code=400,
-            detail="Team must link to exactly one valid class or station",
+            detail="Team cannot link to both a class and a station",
         )
     return team
 

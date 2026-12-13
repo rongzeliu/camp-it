@@ -109,7 +109,12 @@ class CampItApiTests(unittest.TestCase):
             self.assertEqual(status, 200)
             station_id = station["id"]
 
-            # D7 constraint ("should fail"): team with both class_id and station_id
+            # Default teams auto-created for the class and station
+            status, existing_teams = request_json("GET", f"/camps/{camp_id}/teams/")
+            self.assertEqual(status, 200)
+            self.assertEqual(len(existing_teams), 2)
+
+            # Constraint ("should fail"): team with both class_id and station_id
             status, _ = request_json(
                 "POST",
                 f"/camps/{camp_id}/teams/",
@@ -117,7 +122,17 @@ class CampItApiTests(unittest.TestCase):
             )
             self.assertEqual(status, 400)
 
-            # Valid team
+            # Standalone general team (unassigned to any class or station)
+            status, general_team = request_json(
+                "POST",
+                f"/camps/{camp_id}/teams/",
+                {"name": "Logistics", "class_id": None, "station_id": None},
+            )
+            self.assertEqual(status, 200)
+            self.assertIsNone(general_team["class_id"])
+            self.assertIsNone(general_team["station_id"])
+
+            # Explicit class-linked team
             status, team = request_json(
                 "POST",
                 f"/camps/{camp_id}/teams/",
@@ -319,8 +334,9 @@ class CampItApiTests(unittest.TestCase):
                 _, cloned_teams = request_json("GET", f"/camps/{cloned_id}/teams/")
                 self.assertEqual(len(cloned_classes), 1)
                 self.assertEqual(len(cloned_stations), 1)
-                self.assertEqual(len(cloned_teams), 1)
-                self.assertEqual(cloned_teams[0]["class_id"], cloned_classes[0]["id"])
+                self.assertEqual(len(cloned_teams), 4)
+                self.assertTrue(any(t["class_id"] == cloned_classes[0]["id"] for t in cloned_teams))
+                self.assertTrue(any(t["class_id"] is None and t["station_id"] is None for t in cloned_teams))
             finally:
                 request_json("DELETE", f"/camps/{cloned_id}")
         finally:

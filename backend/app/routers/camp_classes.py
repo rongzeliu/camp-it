@@ -23,6 +23,15 @@ def create_class(
 ):
     db_class = models.CampClass(camp_id=camp_id, name=camp_class.name)
     db.add(db_class)
+    db.flush()
+    db.add(
+        models.Team(
+            camp_id=camp_id,
+            name=db_class.name,
+            class_id=db_class.id,
+            station_id=None,
+        )
+    )
     db.commit()
     db.refresh(db_class)
     return db_class

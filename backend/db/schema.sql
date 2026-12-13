@@ -51,7 +51,7 @@ CREATE TABLE team(
     name text NOT NULL,
     class_id bigint,
     station_id bigint,
-    CONSTRAINT team_assignment_ok CHECK (num_nonnulls(class_id, station_id) = 1)
+    CONSTRAINT team_assignment_ok CHECK (num_nonnulls(class_id, station_id) <= 1)
 );
 
 CREATE TABLE camp_membership(
