@@ -259,6 +259,25 @@ export function InteractiveScheduleGrid({
   const [specialModalDay, setSpecialModalDay] = useState<string | null>(null);
   const [specialLabelInput, setSpecialLabelInput] = useState("");
   const [savingSpecial, setSavingSpecial] = useState(false);
+  const [openDayMenu, setOpenDayMenu] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openDayMenu) return;
+    function handleOutside(e: MouseEvent) {
+      if (!(e.target as HTMLElement).closest(".sched-day-menu-wrap")) {
+        setOpenDayMenu(null);
+      }
+    }
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpenDayMenu(null);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [openDayMenu]);
   const [pendingTimes, setPendingTimes] = useState<
     Record<number, { starts_at: string; ends_at: string }>
   >({});
@@ -1017,50 +1036,73 @@ export function InteractiveScheduleGrid({
             return (
               <div key={dayKey} className="sched-col">
                 <div className="sched-col-header">
-                  <div className="sched-col-heading">
-                    <span className="sched-day-num">Day {dayIndex + 1}</span>
-                    <span className="sched-day-date" title={formatDayHeader(dayKey)}>
-                      {formatDayHeader(dayKey)}
-                    </span>
-                  </div>
-                  <div className="sched-col-special-row">
-                    {specialLabel ? (
-                      <span
-                        className="meta-tag accent sched-col-special-tag"
-                        title={specialLabel}
-                      >
-                        Special
-                      </span>
-                    ) : (
-                      <span />
-                    )}
-                    {canEdit && (
-                      <div className="sched-col-actions">
-                        {onUpdateSpecialDays && (
-                          <button
-                            type="button"
-                            className="btn-compact btn-ghost sched-copy-btn"
-                            title={specialLabel ? `Edit special event: ${specialLabel}` : "Mark as special event day"}
-                            onClick={() => {
-                              setSpecialModalDay(dayKey);
-                              setSpecialLabelInput(specialLabel ?? "");
-                            }}
-                          >
-                            {specialLabel ? "Edit" : "Special"}
-                          </button>
-                        )}
-                        {dayBlocks.length > 0 && dayKeys.length > 1 && (
-                          <button
-                            type="button"
-                            className="btn-compact btn-ghost sched-copy-btn"
-                            onClick={() => openCopyDialog(dayKey)}
-                          >
-                            Copy
-                          </button>
+                  <div className="sched-col-top">
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", minWidth: 0 }}>
+                      <span className="sched-day-num">Day {dayIndex + 1}</span>
+                      {specialLabel && (
+                        <span
+                          className="meta-tag accent sched-col-special-tag"
+                          title={specialLabel}
+                          style={{ padding: "1px 6px", fontSize: "0.68rem" }}
+                        >
+                          Special
+                        </span>
+                      )}
+                    </div>
+                    {canEdit && (onUpdateSpecialDays || (dayBlocks.length > 0 && dayKeys.length > 1)) && (
+                      <div className="sched-day-menu-wrap">
+                        <button
+                          type="button"
+                          className="sched-day-menu-trigger"
+                          aria-label={`Day ${dayIndex + 1} actions`}
+                          aria-expanded={openDayMenu === dayKey}
+                          aria-haspopup="menu"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenDayMenu((prev) => (prev === dayKey ? null : dayKey));
+                          }}
+                        >
+                          <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden="true">
+                            <path d="M1.5 3L5 7.5L8.5 3H1.5Z" />
+                          </svg>
+                        </button>
+                        {openDayMenu === dayKey && (
+                          <div className="sched-day-menu" role="menu">
+                            {onUpdateSpecialDays && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="sched-day-menu-item"
+                                onClick={() => {
+                                  setOpenDayMenu(null);
+                                  setSpecialModalDay(dayKey);
+                                  setSpecialLabelInput(specialLabel ?? "");
+                                }}
+                              >
+                                {specialLabel ? "Edit special event" : "Mark as special day"}
+                              </button>
+                            )}
+                            {dayBlocks.length > 0 && dayKeys.length > 1 && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="sched-day-menu-item"
+                                onClick={() => {
+                                  setOpenDayMenu(null);
+                                  openCopyDialog(dayKey);
+                                }}
+                              >
+                                Copy day
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
                     )}
                   </div>
+                  <span className="sched-day-date" title={formatDayHeader(dayKey)}>
+                    {formatDayHeader(dayKey)}
+                  </span>
                 </div>
 
                 <div
