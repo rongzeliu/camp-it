@@ -238,6 +238,9 @@ export function InteractiveScheduleGrid({
   const [specialModalDay, setSpecialModalDay] = useState<string | null>(null);
   const [specialLabelInput, setSpecialLabelInput] = useState("");
   const [savingSpecial, setSavingSpecial] = useState(false);
+  const [pendingTimes, setPendingTimes] = useState<
+    Record<number, { starts_at: string; ends_at: string }>
+  >({});
 
   const hoursStart = draftHours?.start ?? dayStartTime;
   const hoursEnd = draftHours?.end ?? dayEndTime;
@@ -287,16 +290,25 @@ export function InteractiveScheduleGrid({
     return counts;
   }, [assignments]);
 
+  const effectiveBlocks = useMemo(
+    () =>
+      blocks.map((b) => {
+        const override = pendingTimes[b.id];
+        return override ? { ...b, starts_at: override.starts_at, ends_at: override.ends_at } : b;
+      }),
+    [blocks, pendingTimes],
+  );
+
   const blocksByDay = useMemo(() => {
     const map = new Map<string, TimeBlock[]>();
     for (const key of dayKeys) map.set(key, []);
-    for (const b of blocks) {
+    for (const b of effectiveBlocks) {
       const k = getLocalDayKey(b.starts_at);
       if (!map.has(k)) map.set(k, []);
       map.get(k)!.push(b);
     }
     return map;
-  }, [dayKeys, blocks]);
+  }, [dayKeys, effectiveBlocks]);
 
   useEffect(() => {
     dragRef.current = drag;
@@ -394,7 +406,8 @@ export function InteractiveScheduleGrid({
             ? startMin + 45
             : Math.max(cur.anchorMin, cur.currentMin),
         );
-        const clampedEnd = Math.min(activeEndMin, endMin);
+        const { max: dayMax } = getDayBounds(cur.dayKey);
+        const clampedEnd = Math.min(dayMax, endMin);
         setDraftCreate({ dayKey: cur.dayKey, startMin, endMin: clampedEnd });
         setDraftTitle("");
         setDraftDesc("");
@@ -410,22 +423,47 @@ export function InteractiveScheduleGrid({
         }
         const newStart = minutesToLocalIso(cur.dayKey, cur.startMin);
         const newEnd = minutesToLocalIso(cur.dayKey, cur.startMin + cur.durationMin);
+        const blockId = cur.block.id;
+        setPendingTimes((prev) => ({
+          ...prev,
+          [blockId]: { starts_at: newStart, ends_at: newEnd },
+        }));
         try {
           setGridError(null);
-          await onUpdateBlock(cur.block.id, { starts_at: newStart, ends_at: newEnd });
+          await onUpdateBlock(blockId, { starts_at: newStart, ends_at: newEnd });
         } catch (err) {
           setGridError(err instanceof Error ? err.message : "Failed to move block");
+        } finally {
+          setPendingTimes((prev) => {
+            if (!(blockId in prev)) return prev;
+            const next = { ...prev };
+            delete next[blockId];
+            return next;
+          });
         }
         return;
       }
 
       if (cur.kind === "resize") {
+        const newStart = cur.block.starts_at;
         const newEnd = minutesToLocalIso(cur.dayKey, cur.endMin);
+        const blockId = cur.block.id;
+        setPendingTimes((prev) => ({
+          ...prev,
+          [blockId]: { starts_at: newStart, ends_at: newEnd },
+        }));
         try {
           setGridError(null);
-          await onUpdateBlock(cur.block.id, { ends_at: newEnd });
+          await onUpdateBlock(blockId, { ends_at: newEnd });
         } catch (err) {
           setGridError(err instanceof Error ? err.message : "Failed to resize block");
+        } finally {
+          setPendingTimes((prev) => {
+            if (!(blockId in prev)) return prev;
+            const next = { ...prev };
+            delete next[blockId];
+            return next;
+          });
         }
       }
     }

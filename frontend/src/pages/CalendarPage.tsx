@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import {
   createTimeBlock,
@@ -96,6 +96,7 @@ export function CalendarPage() {
   const [shiftFromId, setShiftFromId] = useState("");
   const [shiftMinutes, setShiftMinutes] = useState("10");
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const inFlightUpdatesRef = useRef(0);
 
   useEffect(() => {
     const tick = window.setInterval(() => setNowMs(Date.now()), 30000);
@@ -149,13 +150,14 @@ export function CalendarPage() {
 
     // Live polling every 5s so schedule shifts, rotations & overrides sync to phones automatically
     const poll = window.setInterval(() => {
+      if (inFlightUpdatesRef.current > 0) return;
       Promise.all([
         listTimeBlocks(cId, calId),
         listBlockAssignments(cId, calId),
         listOverrides(cId, calId),
       ])
         .then(([blocksData, assignmentsData, overridesData]) => {
-          if (cancelled) return;
+          if (cancelled || inFlightUpdatesRef.current > 0) return;
           setBlocks(blocksData);
           setAssignments(assignmentsData);
           setOverrides(overridesData);
@@ -366,10 +368,34 @@ export function CalendarPage() {
       description?: string | null;
     },
   ) {
-    const updated = await updateTimeBlock(cId, calId, blockId, data);
-    setBlocks((prev) => prev.map((b) => (b.id === blockId ? updated : b)));
-    showToast("Time block updated");
-    return updated;
+    const previous = blocks.find((b) => b.id === blockId) ?? null;
+    setBlocks((prev) =>
+      prev.map((b) =>
+        b.id === blockId
+          ? {
+              ...b,
+              ...(data.title !== undefined ? { title: data.title } : {}),
+              ...(data.starts_at !== undefined ? { starts_at: data.starts_at } : {}),
+              ...(data.ends_at !== undefined ? { ends_at: data.ends_at } : {}),
+              ...(data.description !== undefined ? { description: data.description } : {}),
+            }
+          : b,
+      ),
+    );
+    inFlightUpdatesRef.current += 1;
+    try {
+      const updated = await updateTimeBlock(cId, calId, blockId, data);
+      setBlocks((prev) => prev.map((b) => (b.id === blockId ? updated : b)));
+      showToast("Time block updated");
+      return updated;
+    } catch (err) {
+      if (previous) {
+        setBlocks((prev) => prev.map((b) => (b.id === blockId ? previous : b)));
+      }
+      throw err;
+    } finally {
+      inFlightUpdatesRef.current = Math.max(0, inFlightUpdatesRef.current - 1);
+    }
   }
 
   async function handleGridDeleteBlock(blockId: number) {

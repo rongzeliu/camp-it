@@ -316,14 +316,15 @@ export function CampDetailPage() {
         <RosterSection key={rosterVersion} campId={camp.id} teams={teams} />
 
         <section>
-          <h2>Google Drive Sync Folder</h2>
-          <p className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.75rem" }}>
-            Paste an existing Google Drive folder URL or ID. Synced block resources file into{" "}
-            <code>&lt;Station&gt; / Day &lt;N&gt;</code>.
+          <h2>Google Drive Folder</h2>
+          <p className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.75rem", lineHeight: 1.5 }}>
+            Paste the link to your camp&apos;s Google Drive folder. Any slides or activity files you
+            attach to the schedule will be organized automatically into subfolders by station and
+            day.
           </p>
           <form onSubmit={handleSaveDriveFolder} style={{ display: "flex", gap: "0.5rem" }}>
             <input
-              placeholder="Drive folder URL or ID"
+              placeholder="Paste Google Drive folder link"
               value={driveInput}
               onChange={(e) => setDriveInput(e.target.value)}
             />
