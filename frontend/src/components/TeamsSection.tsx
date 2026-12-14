@@ -28,10 +28,18 @@ export function TeamsSection({
 
   function formatAssignment(team: Team): string {
     if (team.class_id !== null) {
-      return `Class: ${classById.get(team.class_id) ?? `#${team.class_id}`}`;
+      const className = classById.get(team.class_id);
+      if (!className || className.trim().toLowerCase() === team.name.trim().toLowerCase()) {
+        return "Class";
+      }
+      return `Class: ${className}`;
     }
     if (team.station_id !== null) {
-      return `Station: ${stationById.get(team.station_id) ?? `#${team.station_id}`}`;
+      const stationName = stationById.get(team.station_id);
+      if (!stationName || stationName.trim().toLowerCase() === team.name.trim().toLowerCase()) {
+        return "Station";
+      }
+      return `Station: ${stationName}`;
     }
     return "General";
   }
