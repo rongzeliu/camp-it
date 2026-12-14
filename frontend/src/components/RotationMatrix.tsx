@@ -247,32 +247,41 @@ export function RotationMatrix({
           >
             All Days
           </button>
-          {dayKeys.map((dk, idx) => (
-            <button
-              key={dk}
-              type="button"
-              className={`btn-compact${activeDay === dk ? " btn-primary" : ""}`}
-              onClick={() => setSelectedDay(dk)}
-            >
-              Day {idx + 1} · {formatDayTab(dk)}
-              {specialDays[dk] ? ` · ${specialDays[dk]}` : ""}
-            </button>
-          ))}
+          {dayKeys.map((dk, idx) => {
+            const label = `Day ${idx + 1} · ${formatDayTab(dk)}${specialDays[dk] ? ` · ${specialDays[dk]}` : ""}`;
+            return (
+              <button
+                key={dk}
+                type="button"
+                title={label}
+                className={`btn-compact${activeDay === dk ? " btn-primary" : ""}`}
+                style={{
+                  maxWidth: "14rem",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+                onClick={() => setSelectedDay(dk)}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
       )}
 
       {error && <p style={{ color: "var(--danger)", marginBottom: "8px" }}>{error}</p>}
 
-      <div style={{ overflowX: "auto" }}>
-        <table style={{ borderCollapse: "collapse", width: "100%" }}>
+      <div className="matrix-scroll">
+        <table className="matrix-table">
           <thead>
             <tr>
               <th
+                className="matrix-sticky-check"
                 style={{
                   textAlign: "left",
                   padding: "8px",
                   borderBottom: "1px solid var(--border)",
-                  width: "32px",
                 }}
               >
                 <input
@@ -283,7 +292,10 @@ export function RotationMatrix({
                   style={{ width: "16px", height: "16px", minHeight: "auto", margin: 0 }}
                 />
               </th>
-              <th style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid var(--border)" }}>
+              <th
+                className="matrix-sticky-block"
+                style={{ textAlign: "left", padding: "8px", borderBottom: "1px solid var(--border)" }}
+              >
                 Time Block
               </th>
               {classes.map((cls) => (
@@ -329,7 +341,7 @@ export function RotationMatrix({
                     backgroundColor: isRowSelected ? "var(--accent-subtle)" : undefined,
                   }}
                 >
-                  <td style={{ padding: "0.5rem", verticalAlign: "top" }}>
+                  <td className="matrix-sticky-check" style={{ padding: "0.5rem", verticalAlign: "top" }}>
                     <input
                       type="checkbox"
                       aria-label={`Select ${block.title} for rotation`}
@@ -338,7 +350,10 @@ export function RotationMatrix({
                       style={{ width: "16px", height: "16px", minHeight: "auto", margin: "4px 0 0" }}
                     />
                   </td>
-                  <td style={{ padding: "0.5rem", verticalAlign: "top", minWidth: "12rem", maxWidth: "18rem", overflowWrap: "anywhere" }}>
+                  <td
+                    className="matrix-sticky-block"
+                    style={{ padding: "0.5rem", verticalAlign: "top", minWidth: "13rem", maxWidth: "17rem", overflowWrap: "anywhere" }}
+                  >
                     <strong>{block.title}</strong>
                     {specialDays[getLocalDayKey(block.starts_at)] && (
                       <div style={{ marginTop: "4px" }}>
@@ -347,7 +362,7 @@ export function RotationMatrix({
                         </span>
                       </div>
                     )}
-                    <div className="muted" style={{ fontSize: "0.8rem" }}>
+                    <div className="muted" style={{ fontSize: "0.78rem", whiteSpace: "nowrap" }}>
                       {new Date(block.starts_at).toLocaleString([], {
                         month: "short",
                         day: "numeric",

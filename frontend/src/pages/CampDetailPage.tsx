@@ -174,53 +174,62 @@ export function CampDetailPage() {
       {editingCamp ? (
         <section>
           <h2>Edit Camp Details</h2>
-          <form onSubmit={handleSaveCamp} style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-            <input
-              aria-label="Edit camp name"
-              maxLength={120}
-              value={editName}
-              onChange={(e) => setEditName(e.target.value)}
-              required
-            />
-            <input
-              aria-label="Edit join code"
-              maxLength={64}
-              value={editCode}
-              onChange={(e) => setEditCode(e.target.value)}
-              required
-            />
+          <form onSubmit={handleSaveCamp} className="form-stack" style={{ maxWidth: "46rem" }}>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <input
+                aria-label="Edit camp name"
+                maxLength={120}
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                style={{ flex: "2 1 16rem", width: "auto" }}
+                required
+              />
+              <input
+                aria-label="Edit join code"
+                maxLength={64}
+                value={editCode}
+                onChange={(e) => setEditCode(e.target.value)}
+                style={{ flex: "1 1 10rem", width: "auto" }}
+                required
+              />
+            </div>
             <DateRangeField
               startDate={editStart}
               endDate={editEnd}
               includeWeekends={editIncludeWeekends}
+              align="left"
               onChange={(s, e) => {
                 setEditStart(s);
                 setEditEnd(e);
                 if (s && e) setEditCampError(null);
               }}
             />
-            <label
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                fontSize: "0.875rem",
-                color: "var(--text-muted)",
-                cursor: "pointer",
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={editIncludeWeekends}
-                style={{ minHeight: "auto", width: "16px", height: "16px", margin: 0 }}
-                onChange={(e) => setEditIncludeWeekends(e.target.checked)}
-              />
-              <span>Weekends</span>
-            </label>
-            <button type="submit">Save</button>
-            <button type="button" onClick={() => setEditingCamp(false)}>
-              Cancel
-            </button>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", flexWrap: "wrap" }}>
+              <label
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "8px",
+                  fontSize: "0.875rem",
+                  color: "var(--text-muted)",
+                  cursor: "pointer",
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={editIncludeWeekends}
+                  style={{ minHeight: "auto", width: "16px", height: "16px", margin: 0, flex: "0 0 auto" }}
+                  onChange={(e) => setEditIncludeWeekends(e.target.checked)}
+                />
+                <span>Include weekends</span>
+              </label>
+              <div className="row-actions">
+                <button type="button" className="btn-compact" onClick={() => setEditingCamp(false)}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn-compact btn-primary">Save</button>
+              </div>
+            </div>
           </form>
           {editCampError && (
             <p style={{ color: "var(--danger)", marginTop: "0.5rem" }}>{editCampError}</p>
@@ -313,8 +322,6 @@ export function CampDetailPage() {
           onDeleted={(teamId) => setTeams((prev) => prev.filter((t) => t.id !== teamId))}
         />
 
-        <RosterSection key={rosterVersion} campId={camp.id} teams={teams} />
-
         <section>
           <h2>Google Drive Folder</h2>
           <p className="muted" style={{ fontSize: "0.9rem", marginBottom: "0.75rem", lineHeight: 1.5 }}>
@@ -381,6 +388,9 @@ export function CampDetailPage() {
           )}
         </section>
       </div>
+
+      <RosterSection key={rosterVersion} campId={camp.id} teams={teams} />
+
       <ScreenshotImportModal
         campId={camp.id}
         open={importModalOpen}

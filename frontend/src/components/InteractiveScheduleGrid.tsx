@@ -791,44 +791,53 @@ export function InteractiveScheduleGrid({
 
             return (
               <div key={dayKey} className="sched-col">
-                <div className="sched-col-header" style={{ flexWrap: "wrap", gap: "6px" }}>
-                  <div className="sched-col-heading">
-                    <span className="sched-day-num">Day {dayIndex + 1}</span>
-                    <span className="sched-day-date">{formatDayHeader(dayKey)}</span>
-                    {specialLabel && (
+                <div className="sched-col-header">
+                  <div className="sched-col-top">
+                    <div className="sched-col-heading">
+                      <span className="sched-day-num">Day {dayIndex + 1}</span>
+                      <span className="sched-day-date">{formatDayHeader(dayKey)}</span>
+                    </div>
+                    {canEdit && (
+                      <div className="sched-col-actions">
+                        {onUpdateSpecialDays && (
+                          <button
+                            type="button"
+                            className="btn-compact btn-ghost sched-copy-btn"
+                            title={specialLabel ? `Edit special event: ${specialLabel}` : "Mark as special event day"}
+                            onClick={() => {
+                              setSpecialModalDay(dayKey);
+                              setSpecialLabelInput(specialLabel ?? "");
+                            }}
+                          >
+                            {specialLabel ? "Edit" : "Special"}
+                          </button>
+                        )}
+                        {dayBlocks.length > 0 && dayKeys.length > 1 && (
+                          <button
+                            type="button"
+                            className="btn-compact btn-ghost sched-copy-btn"
+                            onClick={() => openCopyDialog(dayKey)}
+                          >
+                            Copy
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <div className="sched-col-special-row">
+                    {specialLabel ? (
                       <span
-                        className="meta-tag accent"
-                        style={{ marginTop: "4px", maxWidth: "100%", overflowWrap: "anywhere" }}
+                        className="meta-tag accent sched-col-special-tag"
+                        title={`Special: ${specialLabel}`}
                       >
                         Special: {specialLabel}
                       </span>
+                    ) : (
+                      <span className="muted" style={{ fontSize: "0.72rem" }}>
+                        {dayBlocks.length} {dayBlocks.length === 1 ? "block" : "blocks"}
+                      </span>
                     )}
                   </div>
-                  {canEdit && (
-                    <div style={{ display: "flex", gap: "4px", alignItems: "center", flexWrap: "wrap" }}>
-                      {onUpdateSpecialDays && (
-                        <button
-                          type="button"
-                          className="btn-compact btn-ghost sched-copy-btn"
-                          onClick={() => {
-                            setSpecialModalDay(dayKey);
-                            setSpecialLabelInput(specialLabel ?? "");
-                          }}
-                        >
-                          {specialLabel ? "Edit event" : "Special"}
-                        </button>
-                      )}
-                      {dayBlocks.length > 0 && dayKeys.length > 1 && (
-                        <button
-                          type="button"
-                          className="btn-compact btn-ghost sched-copy-btn"
-                          onClick={() => openCopyDialog(dayKey)}
-                        >
-                          Copy day
-                        </button>
-                      )}
-                    </div>
-                  )}
                 </div>
 
                 <div
@@ -1436,7 +1445,7 @@ export function InteractiveScheduleGrid({
               <input
                 autoFocus
                 aria-label="Special event name"
-                placeholder="Event name (e.g., Water Day, Field Trip, Closing Campfire)"
+                placeholder="Event name (e.g., Water Day, Field Trip)"
                 maxLength={80}
                 value={specialLabelInput}
                 onChange={(e) => setSpecialLabelInput(e.target.value)}

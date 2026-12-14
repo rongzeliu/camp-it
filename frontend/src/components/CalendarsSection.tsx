@@ -79,7 +79,7 @@ export function CalendarsSection({ campId }: Props) {
   return (
     <section>
       <h2>Calendars</h2>
-      <form onSubmit={handleSubmit} style={{ display: "flex", gap: "8px", alignItems: "center", marginBottom: "12px" }}>
+      <form onSubmit={handleSubmit} style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginBottom: "12px" }}>
         <input
           placeholder="Calendar name"
           maxLength={120}
@@ -87,7 +87,7 @@ export function CalendarsSection({ campId }: Props) {
           onChange={(e) => setName(e.target.value)}
           required
         />
-        <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "0.875rem", color: "var(--text-muted)" }}>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap", fontSize: "0.875rem", color: "var(--text-muted)" }}>
           <span>Hours</span>
           <input
             type="time"

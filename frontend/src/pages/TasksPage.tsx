@@ -189,11 +189,19 @@ export function TasksPage() {
             onChange={(e) => setTimeBlockId(e.target.value)}
           >
             <option value="">No linked block</option>
-            {timeBlocks.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.title}
-              </option>
-            ))}
+            {[...timeBlocks]
+              .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
+              .map((b) => (
+                <option key={b.id} value={b.id}>
+                  {new Date(b.starts_at).toLocaleString([], {
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}{" "}
+                  — {b.title}
+                </option>
+              ))}
           </select>
           <input
             placeholder="Notes (optional)"

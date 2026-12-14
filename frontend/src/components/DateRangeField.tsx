@@ -73,7 +73,7 @@ export function DateRangeField({
   }
 
   return (
-    <div className="drp-trigger-wrap" ref={wrapRef} style={{ flex: "1 1 260px", minWidth: 0 }}>
+    <div className="drp-trigger-wrap" ref={wrapRef}>
       <button
         type="button"
         className="drp-trigger"
