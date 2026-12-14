@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SubmitEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import {
   createTimeBlock,
@@ -12,11 +12,9 @@ import {
   listStations,
   listTimeBlocks,
   setResponsibleLeader,
-  shiftTimeBlocks,
   updateCalendar,
   updateTimeBlock,
 } from "../api/client";
-import { BlockResources } from "../components/BlockResources";
 import { CampNav } from "../components/CampNav";
 import { InteractiveScheduleGrid } from "../components/InteractiveScheduleGrid";
 import { SubpageSkeleton } from "../components/PageSkeleton";
@@ -37,12 +35,11 @@ import type {
   TimeBlock,
 } from "../types";
 
-type ScheduleView = "today" | "grid" | "blocks" | "matrix" | "class" | "station" | "overrides";
+type ScheduleView = "today" | "grid" | "matrix" | "class" | "station" | "overrides";
 
 function parseInitialView(raw: string | null): ScheduleView {
   if (
     raw === "today" ||
-    raw === "blocks" ||
     raw === "matrix" ||
     raw === "class" ||
     raw === "station" ||
@@ -51,12 +48,6 @@ function parseInitialView(raw: string | null): ScheduleView {
     return raw;
   }
   return "grid";
-}
-
-function toDatetimeLocalValue(iso: string): string {
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 export function CalendarPage() {
@@ -81,22 +72,6 @@ export function CalendarPage() {
   const initialTargetId = searchParams.get("targetId");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  const [title, setTitle] = useState("");
-  const [startsAt, setStartsAt] = useState("");
-  const [endsAt, setEndsAt] = useState("");
-  const [description, setDescription] = useState("");
-  const [formError, setFormError] = useState<string | null>(null);
-  const [openBlockId, setOpenBlockId] = useState<number | null>(null);
-
-  const [editingBlockId, setEditingBlockId] = useState<number | null>(null);
-  const [editTitle, setEditTitle] = useState("");
-  const [editStartsAt, setEditStartsAt] = useState("");
-  const [editEndsAt, setEditEndsAt] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-
-  const [shiftFromId, setShiftFromId] = useState("");
-  const [shiftMinutes, setShiftMinutes] = useState("10");
   const [nowMs, setNowMs] = useState(() => Date.now());
   const inFlightUpdatesRef = useRef(0);
 
@@ -175,120 +150,7 @@ export function CalendarPage() {
     };
   }, [cId, calId, isInvalidParams]);
 
-  async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setFormError(null);
-
-    const startDate = new Date(startsAt);
-    const endDate = new Date(endsAt);
-    startDate.setSeconds(0, 0);
-    endDate.setSeconds(0, 0);
-    if (endDate <= startDate) {
-      setFormError("End time must be after start time.");
-      return;
-    }
-
-    try {
-      const created = await createTimeBlock(cId, calId, {
-        title,
-        starts_at: startDate.toISOString(),
-        ends_at: endDate.toISOString(),
-        description: description.trim() ? description.trim() : null,
-      });
-      setBlocks((prev) => [...prev, created]);
-      setTitle("");
-      setStartsAt("");
-      setEndsAt("");
-      setDescription("");
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to create time block");
-    }
-  }
-
-  function startEditing(block: TimeBlock) {
-    setFormError(null);
-    setEditingBlockId(block.id);
-    setEditTitle(block.title);
-    setEditStartsAt(toDatetimeLocalValue(block.starts_at));
-    setEditEndsAt(toDatetimeLocalValue(block.ends_at));
-    setEditDescription(block.description ?? "");
-  }
-
-  async function handleSaveEdit(e: SubmitEvent<HTMLFormElement>, blockId: number) {
-    e.preventDefault();
-    setFormError(null);
-
-    const startDate = new Date(editStartsAt);
-    const endDate = new Date(editEndsAt);
-    startDate.setSeconds(0, 0);
-    endDate.setSeconds(0, 0);
-    if (endDate <= startDate) {
-      setFormError("End time must be after start time.");
-      return;
-    }
-
-    try {
-      const updated = await updateTimeBlock(cId, calId, blockId, {
-        title: editTitle,
-        starts_at: startDate.toISOString(),
-        ends_at: endDate.toISOString(),
-        description: editDescription.trim() ? editDescription.trim() : null,
-      });
-      setBlocks((prev) => prev.map((b) => (b.id === blockId ? updated : b)));
-      setEditingBlockId(null);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to update time block");
-    }
-  }
-
-  async function handleShift(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setFormError(null);
-
-    const delta = Number(shiftMinutes);
-    if (!Number.isInteger(delta) || delta === 0) {
-      setFormError("Shift minutes must be a non-zero whole number.");
-      return;
-    }
-    const targetBlock = blocks.find((b) => String(b.id) === shiftFromId);
-    if (!targetBlock) {
-      setFormError("Select a starting block to shift from.");
-      return;
-    }
-
-    const dayEnd = new Date(targetBlock.starts_at);
-    dayEnd.setHours(23, 59, 59, 999);
-
-    try {
-      const updated = await shiftTimeBlocks(
-        cId,
-        calId,
-        targetBlock.starts_at,
-        delta,
-        dayEnd.toISOString(),
-      );
-      setBlocks(updated);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to shift blocks");
-    }
-  }
-
-  async function handleDelete(blockId: number) {
-    setFormError(null);
-    try {
-      await deleteTimeBlock(cId, calId, blockId);
-      setBlocks((prev) => prev.filter((b) => b.id !== blockId));
-      setAssignments((prev) => prev.filter((a) => a.time_block_id !== blockId));
-      setOverrides((prev) => prev.filter((o) => o.time_block_id !== blockId));
-      if (openBlockId === blockId) setOpenBlockId(null);
-      if (editingBlockId === blockId) setEditingBlockId(null);
-    } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to delete time block");
-    }
-  }
-
   async function handleResponsibleChange(blockId: number, rawLeaderId: string) {
-    setFormError(null);
     try {
       const updated = await setResponsibleLeader(
         cId,
@@ -298,7 +160,7 @@ export function CalendarPage() {
       );
       setBlocks((prev) => prev.map((b) => (b.id === blockId ? updated : b)));
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Failed to update responsible leader");
+      setError(err instanceof Error ? err.message : "Failed to update responsible leader");
     }
   }
 
@@ -566,7 +428,6 @@ export function CalendarPage() {
           [
             ["today", "Today"],
             ["grid", "Time Blocks"],
-            ["blocks", "List View"],
             ["matrix", "Rotation Matrix"],
             ["class", "By Class"],
             ["station", "By Station"],
@@ -588,241 +449,6 @@ export function CalendarPage() {
           </button>
         ))}
       </div>
-
-      {view === "blocks" && (
-        <>
-          {canEditStructure && (
-            <section style={{ marginTop: "1.5rem" }}>
-              <h2>Add Time Block</h2>
-              <form
-                onSubmit={handleSubmit}
-                style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.75rem" }}
-              >
-                <input
-                  placeholder="Block title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  required
-                />
-                <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                  <span>Start</span>
-                  <input
-                    type="datetime-local"
-                    aria-label="Start time"
-                    value={startsAt}
-                    onChange={(e) => setStartsAt(e.target.value)}
-                    required
-                  />
-                </label>
-                <label style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
-                  <span>End</span>
-                  <input
-                    type="datetime-local"
-                    aria-label="End time"
-                    value={endsAt}
-                    onChange={(e) => setEndsAt(e.target.value)}
-                    required
-                  />
-                </label>
-                <input
-                  placeholder="Description (optional)"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                />
-                <button type="submit">Add Block</button>
-              </form>
-              {formError && <p style={{ color: "red" }}>{formError}</p>}
-            </section>
-          )}
-
-          {canEditStructure && sortedBlocks.length > 0 && (
-            <section style={{ marginTop: "1.5rem" }}>
-              <h2>Shift Following Blocks (Same Day)</h2>
-              <form
-                onSubmit={handleShift}
-                style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}
-              >
-                <select
-                  aria-label="Shift starting from block"
-                  value={shiftFromId}
-                  onChange={(e) => setShiftFromId(e.target.value)}
-                  required
-                >
-                  <option value="">Start from block...</option>
-                  {sortedBlocks.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.title} (
-                      {new Date(b.starts_at).toLocaleString([], {
-                        dateStyle: "short",
-                        timeStyle: "short",
-                      })}
-                      )
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  aria-label="Shift minutes"
-                  value={shiftMinutes}
-                  onChange={(e) => setShiftMinutes(e.target.value)}
-                  style={{ width: "5.5rem" }}
-                  required
-                />
-                <span>min</span>
-                <button type="submit">Shift</button>
-              </form>
-            </section>
-          )}
-
-          <section style={{ marginTop: "2rem" }}>
-            <h2>Time Blocks</h2>
-            {sortedBlocks.length === 0 ? (
-              <p>No time blocks yet.</p>
-            ) : (
-              <ul>
-                {sortedBlocks.map((block) => (
-                  <li key={block.id} style={{ marginBottom: "1rem" }}>
-                    {editingBlockId === block.id ? (
-                      <form
-                        onSubmit={(e) => handleSaveEdit(e, block.id)}
-                        style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}
-                      >
-                        <input
-                          aria-label="Edit title"
-                          value={editTitle}
-                          onChange={(e) => setEditTitle(e.target.value)}
-                          required
-                        />
-                        <input
-                          type="datetime-local"
-                          aria-label="Edit start time"
-                          value={editStartsAt}
-                          onChange={(e) => setEditStartsAt(e.target.value)}
-                          required
-                        />
-                        <input
-                          type="datetime-local"
-                          aria-label="Edit end time"
-                          value={editEndsAt}
-                          onChange={(e) => setEditEndsAt(e.target.value)}
-                          required
-                        />
-                        <input
-                          aria-label="Edit description"
-                          placeholder="Description (optional)"
-                          value={editDescription}
-                          onChange={(e) => setEditDescription(e.target.value)}
-                        />
-                        <button type="submit">Save</button>
-                        <button type="button" onClick={() => setEditingBlockId(null)}>
-                          Cancel
-                        </button>
-                      </form>
-                    ) : (
-                      <>
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: "0.5rem",
-                            alignItems: "center",
-                            flexWrap: "wrap",
-                          }}
-                        >
-                          <strong>{block.title}</strong>
-                          <span>
-                            (
-                            {new Date(block.starts_at).toLocaleString([], {
-                              dateStyle: "short",
-                              timeStyle: "short",
-                            })}{" "}
-                            –{" "}
-                            {new Date(block.ends_at).toLocaleString([], {
-                              dateStyle: "short",
-                              timeStyle: "short",
-                            })}
-                            )
-                          </span>
-                          {canEditStructure && (
-                            <button type="button" onClick={() => startEditing(block)}>
-                              Edit
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setOpenBlockId(openBlockId === block.id ? null : block.id)
-                            }
-                          >
-                            {openBlockId === block.id ? "Hide Resources" : "Resources"}
-                          </button>
-                          {canEditStructure && (
-                            <button type="button" onClick={() => handleDelete(block.id)}>
-                              Delete
-                            </button>
-                          )}
-                        </div>
-                        <div
-                          style={{
-                            display: "flex",
-                            gap: "0.5rem",
-                            alignItems: "center",
-                            flexWrap: "wrap",
-                            marginTop: "0.35rem",
-                            fontSize: "0.9rem",
-                          }}
-                        >
-                          <span>Responsible:</span>
-                          {canAssignResponsible && memberships.length > 0 ? (
-                            <>
-                              <select
-                                aria-label={`Responsible leader for ${block.title}`}
-                                value={block.responsible_leader_id ?? ""}
-                                onChange={(e) =>
-                                  handleResponsibleChange(block.id, e.target.value)
-                                }
-                              >
-                                <option value="">Unassigned</option>
-                                {memberships.map((m) => (
-                                  <option key={m.leader_id} value={m.leader_id}>
-                                    {m.leader_name} ({m.role})
-                                  </option>
-                                ))}
-                              </select>
-                              {session &&
-                                memberships.some((m) => m.leader_id === session.leader_id) &&
-                                block.responsible_leader_id !== session.leader_id && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleResponsibleChange(block.id, String(session.leader_id))
-                                    }
-                                  >
-                                    Claim
-                                  </button>
-                                )}
-                            </>
-                          ) : (
-                            <span>
-                              {memberships.find((m) => m.leader_id === block.responsible_leader_id)
-                                ?.leader_name ?? "Unassigned"}
-                            </span>
-                          )}
-                        </div>
-                        {block.description && (
-                          <p style={{ margin: "0.25rem 0" }}>{block.description}</p>
-                        )}
-                      </>
-                    )}
-                    {openBlockId === block.id && (
-                      <BlockResources campId={cId} calendarId={calId} blockId={block.id} />
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
-      )}
 
       {view === "today" && (
         <TodayScheduleView
