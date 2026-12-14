@@ -73,7 +73,7 @@ interface Props {
 const START_HOUR = 6;
 const END_HOUR = 22;
 const TOTAL_HOURS = END_HOUR - START_HOUR;
-const PX_PER_HOUR = 88;
+const PX_PER_HOUR = 72;
 const SNAP_MINUTES = 15;
 const GRID_HEIGHT = TOTAL_HOURS * PX_PER_HOUR;
 
@@ -250,9 +250,32 @@ export function InteractiveScheduleGrid({
     [campStartDate, campEndDate, includeWeekends, blocks],
   );
 
+  const pageSize = 5;
+  const weekPages = useMemo(() => {
+    const pages: string[][] = [];
+    for (let i = 0; i < dayKeys.length; i += pageSize) {
+      pages.push(dayKeys.slice(i, i + pageSize));
+    }
+    return pages;
+  }, [dayKeys]);
+
+  const [selectedPage, setSelectedPage] = useState<number | "all">(0);
+  const visibleDayKeys = useMemo(() => {
+    if (selectedPage === "all" || weekPages.length <= 1) return dayKeys;
+    return weekPages[Math.min(selectedPage, weekPages.length - 1)] ?? dayKeys;
+  }, [dayKeys, weekPages, selectedPage]);
+
   const columnRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [drag, setDrag] = useState<DragAction | null>(null);
   const dragRef = useRef<DragAction | null>(null);
+
+  useEffect(() => {
+    const scroller = scrollContainerRef.current;
+    if (!scroller) return;
+    const targetMin = Math.max(START_HOUR * 60, activeStartMin - 30);
+    scroller.scrollTop = ((targetMin - START_HOUR * 60) / 60) * PX_PER_HOUR;
+  }, [activeStartMin]);
 
   // Create modal state (opened after dragging on an empty slot)
   const [draftCreate, setDraftCreate] = useState<{
@@ -732,10 +755,46 @@ export function InteractiveScheduleGrid({
 
       {gridError && <p style={{ color: "var(--danger)", marginBottom: "12px" }}>{gridError}</p>}
 
-      <div className="sched-scroll">
+      {weekPages.length > 1 && (
+        <div
+          className="no-print"
+          style={{
+            display: "flex",
+            gap: "6px",
+            alignItems: "center",
+            flexWrap: "wrap",
+            marginBottom: "10px",
+          }}
+        >
+          {weekPages.map((wk, idx) => (
+            <button
+              key={wk[0]}
+              type="button"
+              className={`btn-compact${selectedPage === idx ? " btn-primary" : ""}`}
+              onClick={() => setSelectedPage(idx)}
+            >
+              Week {idx + 1} · {formatDayHeader(wk[0])} – {formatDayHeader(wk[wk.length - 1])}
+            </button>
+          ))}
+          <button
+            type="button"
+            className={`btn-compact${selectedPage === "all" ? " btn-primary" : ""}`}
+            onClick={() => setSelectedPage("all")}
+          >
+            All {dayKeys.length} days
+          </button>
+        </div>
+      )}
+
+      <div className="sched-scroll" ref={scrollContainerRef}>
         <div
           className="sched-board"
-          style={{ minWidth: dayKeys.length > 1 ? `${dayKeys.length * 12 + 4.5}rem` : "100%" }}
+          style={{
+            minWidth:
+              visibleDayKeys.length > 5
+                ? `${visibleDayKeys.length * 12 + 4.5}rem`
+                : "100%",
+          }}
         >
           {/* Time Axis */}
           <div className="sched-axis">
@@ -754,7 +813,8 @@ export function InteractiveScheduleGrid({
           </div>
 
           {/* Day Columns */}
-          {dayKeys.map((dayKey, dayIndex) => {
+          {visibleDayKeys.map((dayKey) => {
+            const dayIndex = dayKeys.indexOf(dayKey);
             const dayBlocks = blocksByDay.get(dayKey) ?? [];
             const specialLabel = specialDays[dayKey] ?? null;
             const nowDate = nowMs !== undefined ? new Date(nowMs) : null;
@@ -792,11 +852,25 @@ export function InteractiveScheduleGrid({
             return (
               <div key={dayKey} className="sched-col">
                 <div className="sched-col-header">
-                  <div className="sched-col-top">
-                    <div className="sched-col-heading">
-                      <span className="sched-day-num">Day {dayIndex + 1}</span>
-                      <span className="sched-day-date">{formatDayHeader(dayKey)}</span>
-                    </div>
+                  <div className="sched-col-heading">
+                    <span className="sched-day-num">Day {dayIndex + 1}</span>
+                    <span className="sched-day-date" title={formatDayHeader(dayKey)}>
+                      {formatDayHeader(dayKey)}
+                    </span>
+                  </div>
+                  <div className="sched-col-special-row">
+                    {specialLabel ? (
+                      <span
+                        className="meta-tag accent sched-col-special-tag"
+                        title={`Special: ${specialLabel}`}
+                      >
+                        {specialLabel}
+                      </span>
+                    ) : (
+                      <span className="muted" style={{ fontSize: "0.72rem", whiteSpace: "nowrap" }}>
+                        {dayBlocks.length} {dayBlocks.length === 1 ? "block" : "blocks"}
+                      </span>
+                    )}
                     {canEdit && (
                       <div className="sched-col-actions">
                         {onUpdateSpecialDays && (
@@ -822,20 +896,6 @@ export function InteractiveScheduleGrid({
                           </button>
                         )}
                       </div>
-                    )}
-                  </div>
-                  <div className="sched-col-special-row">
-                    {specialLabel ? (
-                      <span
-                        className="meta-tag accent sched-col-special-tag"
-                        title={`Special: ${specialLabel}`}
-                      >
-                        Special: {specialLabel}
-                      </span>
-                    ) : (
-                      <span className="muted" style={{ fontSize: "0.72rem" }}>
-                        {dayBlocks.length} {dayBlocks.length === 1 ? "block" : "blocks"}
-                      </span>
                     )}
                   </div>
                 </div>

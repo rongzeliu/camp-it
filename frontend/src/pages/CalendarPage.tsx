@@ -23,6 +23,7 @@ import { SubpageSkeleton } from "../components/PageSkeleton";
 import { LeaderOverridesPanel } from "../components/LeaderOverridesPanel";
 import { RoleScheduleView } from "../components/RoleScheduleView";
 import { RotationMatrix } from "../components/RotationMatrix";
+import { TodayScheduleView } from "../components/TodayScheduleView";
 import { getCampSession } from "../session";
 import { showToast } from "../toast";
 import type {
@@ -36,10 +37,11 @@ import type {
   TimeBlock,
 } from "../types";
 
-type ScheduleView = "grid" | "blocks" | "matrix" | "class" | "station" | "overrides";
+type ScheduleView = "today" | "grid" | "blocks" | "matrix" | "class" | "station" | "overrides";
 
 function parseInitialView(raw: string | null): ScheduleView {
   if (
+    raw === "today" ||
     raw === "blocks" ||
     raw === "matrix" ||
     raw === "class" ||
@@ -562,6 +564,7 @@ export function CalendarPage() {
       >
         {(
           [
+            ["today", "Today"],
             ["grid", "Time Blocks"],
             ["blocks", "List View"],
             ["matrix", "Rotation Matrix"],
@@ -819,6 +822,22 @@ export function CalendarPage() {
             )}
           </section>
         </>
+      )}
+
+      {view === "today" && (
+        <TodayScheduleView
+          campStartDate={camp?.start_date ?? ""}
+          campEndDate={camp?.end_date ?? ""}
+          includeWeekends={camp?.include_weekends ?? true}
+          specialDays={calendar.special_days ?? {}}
+          nowMs={nowMs}
+          blocks={sortedBlocks}
+          classes={classes}
+          stations={stations}
+          memberships={memberships}
+          assignments={assignments}
+          overrides={overrides}
+        />
       )}
 
       {view === "grid" && (
