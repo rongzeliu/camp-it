@@ -779,8 +779,15 @@ export function InteractiveScheduleGrid({
                       Math.min(drag.anchorMin, drag.currentMin) + SNAP_MINUTES,
                       Math.max(drag.anchorMin, drag.currentMin),
                     ),
+                    label: null as string | null,
                   }
-                : null;
+                : draftCreate && draftCreate.dayKey === dayKey
+                  ? {
+                      startMin: draftCreate.startMin,
+                      endMin: draftCreate.endMin,
+                      label: draftTitle.trim() || "New time block",
+                    }
+                  : null;
 
             return (
               <div key={dayKey} className="sched-col">
@@ -876,6 +883,9 @@ export function InteractiveScheduleGrid({
                         )}px`,
                       }}
                     >
+                      {createPreview.label && (
+                        <span className="sched-block-title">{createPreview.label}</span>
+                      )}
                       <span className="sched-ghost-time">
                         {formatMinutesLabel(createPreview.startMin)} –{" "}
                         {formatMinutesLabel(createPreview.endMin)}
@@ -884,7 +894,7 @@ export function InteractiveScheduleGrid({
                   )}
 
                   {/* Render blocks (including active move target on this day) */}
-                  {blocks
+                  {effectiveBlocks
                     .filter((block) => {
                       if (drag?.kind === "move" && drag.moved && drag.block.id === block.id) {
                         return drag.dayKey === dayKey;
