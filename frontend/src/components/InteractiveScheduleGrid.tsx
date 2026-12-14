@@ -365,13 +365,6 @@ export function InteractiveScheduleGrid({
 
   const classById = useMemo(() => new Map(classes.map((c) => [c.id, c.name])), [classes]);
   const stationById = useMemo(() => new Map(stations.map((s) => [s.id, s.name])), [stations]);
-  const assignmentCounts = useMemo(() => {
-    const counts = new Map<number, number>();
-    for (const a of assignments) {
-      counts.set(a.time_block_id, (counts.get(a.time_block_id) ?? 0) + 1);
-    }
-    return counts;
-  }, [assignments]);
 
   const effectiveBlocks = useMemo(
     () =>
@@ -1197,11 +1190,10 @@ export function InteractiveScheduleGrid({
                         nowMs !== undefined &&
                         new Date(block.starts_at).getTime() <= nowMs &&
                         nowMs < new Date(block.ends_at).getTime();
-                      const count = assignmentCounts.get(block.id) ?? 0;
                       let displayTitle = block.title;
                       let displayMeta = `${formatMinutesLabel(startMin)} – ${formatMinutesLabel(endMin)}${
-                        !isCompact && count > 0 ? ` · ${count} assigned` : ""
-                      }${!isCompact && block.description ? " · Notes" : ""}`;
+                        !isCompact && block.description ? " · Notes" : ""
+                      }`;
                       let slotToneClass = "";
 
                       if (perspective === "class" && activeClassId !== null) {
