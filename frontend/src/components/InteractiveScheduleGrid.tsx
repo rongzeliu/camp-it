@@ -1027,14 +1027,12 @@ export function InteractiveScheduleGrid({
                     {specialLabel ? (
                       <span
                         className="meta-tag accent sched-col-special-tag"
-                        title={`Special: ${specialLabel}`}
+                        title={specialLabel}
                       >
-                        {specialLabel}
+                        Special
                       </span>
                     ) : (
-                      <span className="muted" style={{ fontSize: "0.72rem", whiteSpace: "nowrap" }}>
-                        {dayBlocks.length} {dayBlocks.length === 1 ? "block" : "blocks"}
-                      </span>
+                      <span />
                     )}
                     {canEdit && (
                       <div className="sched-col-actions">
