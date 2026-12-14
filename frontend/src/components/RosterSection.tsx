@@ -72,11 +72,12 @@ export function RosterSection({ campId, teams }: Props) {
   const [aiSummary, setAiSummary] = useState<string | null>(null);
   const [aiDrafts, setAiDrafts] = useState<AiRosterAssignment[]>([]);
 
-  // Auto-balance & filter state
+  // Auto-balance, filter & collapsible team groups state
   const [balancing, setBalancing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<"all" | MembershipRole>("all");
   const [teamFilter, setTeamFilter] = useState<string>("all");
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -308,6 +309,45 @@ export function RosterSection({ campId, teams }: Props) {
   });
 
   const bulkParsedCount = parseBulkNames(bulkText).length;
+  const isFiltering = Boolean(normalizedSearch || roleFilter !== "all" || teamFilter !== "all");
+
+  // Group visible leaders by team (preserving team order, with Unassigned at the end)
+  const groupedTeams: { key: string; name: string; members: CampMembership[] }[] = [];
+  for (const t of teams) {
+    if (teamFilter !== "all" && teamFilter !== String(t.id)) continue;
+    const members = visibleMemberships.filter((m) => m.team_id === t.id);
+    if (isFiltering && members.length === 0) continue;
+    groupedTeams.push({ key: String(t.id), name: t.name, members });
+  }
+  const unassignedMembers = visibleMemberships.filter(
+    (m) => m.team_id === null || !validTeamIds.has(m.team_id),
+  );
+  if (
+    (teamFilter === "all" || teamFilter === "unassigned") &&
+    unassignedMembers.length > 0
+  ) {
+    groupedTeams.push({ key: "unassigned", name: "Unassigned", members: unassignedMembers });
+  }
+
+  const allExpanded =
+    groupedTeams.length > 0 && groupedTeams.every((g) => expandedGroups.has(g.key));
+
+  function toggleGroup(key: string) {
+    setExpandedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function toggleExpandAll() {
+    if (allExpanded) {
+      setExpandedGroups(new Set());
+    } else {
+      setExpandedGroups(new Set(groupedTeams.map((g) => g.key)));
+    }
+  }
 
   return (
     <section style={{ marginTop: "2rem" }}>
@@ -330,7 +370,16 @@ export function RosterSection({ campId, teams }: Props) {
             {memberships.length}
           </span>
         </div>
-        <div className="row-actions">
+        <div className="row-actions" style={{ flexWrap: "wrap" }}>
+          {groupedTeams.length > 0 && !isFiltering && (
+            <button
+              type="button"
+              className="btn-compact btn-ghost"
+              onClick={toggleExpandAll}
+            >
+              {allExpanded ? "Collapse all" : "Expand all"}
+            </button>
+          )}
           {unassignedCount > 0 && teams.length > 0 && (
             <button
               type="button"
@@ -352,69 +401,6 @@ export function RosterSection({ campId, teams }: Props) {
           </button>
         </div>
       </div>
-
-      {/* Team Headcount Distribution Strip */}
-      {(teams.length > 0 || memberships.length > 0) && (
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            gap: "8px",
-            marginBottom: "16px",
-            padding: "10px 12px",
-            background: "var(--surface)",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius-md)",
-            fontSize: "0.85rem",
-          }}
-        >
-          {teams.map((t) => {
-            const count = teamCounts.get(t.id) ?? 0;
-            const isSelected = teamFilter === String(t.id);
-            return (
-              <button
-                key={t.id}
-                type="button"
-                className="btn-compact"
-                onClick={() =>
-                  setTeamFilter((prev) => (prev === String(t.id) ? "all" : String(t.id)))
-                }
-                style={{
-                  minHeight: "28px",
-                  padding: "2px 8px",
-                  fontSize: "0.8rem",
-                  borderColor: isSelected ? "var(--accent)" : "var(--border)",
-                  background: isSelected ? "var(--accent-subtle)" : "var(--bg)",
-                  color: isSelected ? "var(--accent)" : "var(--text-primary)",
-                  fontVariantNumeric: "tabular-nums",
-                }}
-              >
-                {t.name}: <strong>{count}</strong>
-              </button>
-            );
-          })}
-          {unassignedCount > 0 && (
-            <button
-              type="button"
-              className="btn-compact"
-              onClick={() =>
-                setTeamFilter((prev) => (prev === "unassigned" ? "all" : "unassigned"))
-              }
-              style={{
-                minHeight: "28px",
-                padding: "2px 8px",
-                fontSize: "0.8rem",
-                borderColor: teamFilter === "unassigned" ? "var(--warning)" : "var(--border)",
-                background: teamFilter === "unassigned" ? "var(--warning-subtle)" : "var(--bg)",
-                color: "var(--text-muted)",
-                fontVariantNumeric: "tabular-nums",
-              }}
-            >
-              Unassigned: <strong>{unassignedCount}</strong>
-            </button>
-          )}
-        </div>
-      )}
 
       {/* Collapsible Bulk Import & Gemini AI Planner */}
       {showBulk && (
@@ -697,57 +683,138 @@ export function RosterSection({ campId, teams }: Props) {
 
       {memberships.length === 0 ? (
         <p className="muted">No leaders in roster yet.</p>
-      ) : visibleMemberships.length === 0 ? (
+      ) : groupedTeams.length === 0 ? (
         <p className="muted">No leaders match the current filter.</p>
       ) : (
-        <ul>
-          {visibleMemberships.map((m) => (
-            <li key={m.leader_id} className="list-row">
-              <strong
-                className="list-row-main"
-                style={{ minWidth: 0, overflowWrap: "anywhere" }}
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {groupedTeams.map((group) => {
+            const isOpen = isFiltering || expandedGroups.has(group.key);
+            return (
+              <div
+                key={group.key}
+                style={{ borderBottom: "1px solid var(--border)" }}
               >
-                {m.leader_name}
-              </strong>
-              <div className="row-actions" style={{ flexWrap: "wrap" }}>
-                <select
-                  aria-label={`Role for ${m.leader_name}`}
-                  value={m.role}
-                  style={{ minHeight: "2.1rem" }}
-                  onChange={(e) =>
-                    handleRoleChange(m.leader_id, e.target.value as MembershipRole)
-                  }
-                >
-                  {ROLES.map((r) => (
-                    <option key={r.value} value={r.value}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label={`Team for ${m.leader_name}`}
-                  value={m.team_id !== null && validTeamIds.has(m.team_id) ? String(m.team_id) : ""}
-                  style={{ minHeight: "2.1rem" }}
-                  onChange={(e) => handleTeamChange(m.leader_id, e.target.value)}
-                >
-                  <option value="">No team</option>
-                  {teams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
                 <button
                   type="button"
-                  className="btn-compact btn-ghost"
-                  onClick={() => handleDelete(m.leader_id)}
+                  aria-expanded={isOpen}
+                  onClick={() => toggleGroup(group.key)}
+                  style={{
+                    width: "100%",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "12px",
+                    padding: "12px 4px",
+                    background: "transparent",
+                    border: "none",
+                    borderRadius: 0,
+                    color: "var(--text-primary)",
+                    textAlign: "left",
+                    cursor: "pointer",
+                  }}
                 >
-                  Remove
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      aria-hidden="true"
+                      style={{
+                        flexShrink: 0,
+                        color: "var(--text-muted)",
+                        transform: isOpen ? "rotate(90deg)" : "rotate(0deg)",
+                        transition: "transform 150ms ease",
+                      }}
+                    >
+                      <path
+                        d="M6 4l4 4-4 4"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    <strong style={{ overflowWrap: "anywhere" }}>{group.name}</strong>
+                  </span>
+                  <span
+                    className="muted"
+                    style={{
+                      flexShrink: 0,
+                      fontSize: "0.85rem",
+                      fontVariantNumeric: "tabular-nums",
+                    }}
+                  >
+                    {group.members.length} {group.members.length === 1 ? "leader" : "leaders"}
+                  </span>
                 </button>
+
+                {isOpen && (
+                  <div style={{ paddingLeft: "24px", paddingBottom: "8px" }}>
+                    {group.members.length === 0 ? (
+                      <p className="muted" style={{ fontSize: "0.85rem", margin: "4px 0 8px" }}>
+                        No leaders assigned to this team yet.
+                      </p>
+                    ) : (
+                      <ul>
+                        {group.members.map((m) => (
+                          <li key={m.leader_id} className="list-row">
+                            <span
+                              className="list-row-main"
+                              style={{ minWidth: 0, overflowWrap: "anywhere", fontWeight: 600 }}
+                            >
+                              {m.leader_name}
+                            </span>
+                            <div className="row-actions" style={{ flexWrap: "wrap" }}>
+                              <select
+                                aria-label={`Role for ${m.leader_name}`}
+                                value={m.role}
+                                style={{ minHeight: "2.1rem" }}
+                                onChange={(e) =>
+                                  handleRoleChange(m.leader_id, e.target.value as MembershipRole)
+                                }
+                              >
+                                {ROLES.map((r) => (
+                                  <option key={r.value} value={r.value}>
+                                    {r.label}
+                                  </option>
+                                ))}
+                              </select>
+                              <select
+                                aria-label={`Team for ${m.leader_name}`}
+                                value={
+                                  m.team_id !== null && validTeamIds.has(m.team_id)
+                                    ? String(m.team_id)
+                                    : ""
+                                }
+                                style={{ minHeight: "2.1rem" }}
+                                onChange={(e) => handleTeamChange(m.leader_id, e.target.value)}
+                              >
+                                <option value="">No team</option>
+                                {teams.map((t) => (
+                                  <option key={t.id} value={t.id}>
+                                    {t.name}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                className="btn-compact btn-ghost"
+                                onClick={() => handleDelete(m.leader_id)}
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
               </div>
-            </li>
-          ))}
-        </ul>
+            );
+          })}
+        </div>
       )}
     </section>
   );
