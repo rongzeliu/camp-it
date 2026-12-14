@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type SubmitEvent } from "react";
+import {
+  deleteBlockAssignment,
+  deleteOverride,
+  upsertBlockAssignment,
+  upsertOverride,
+} from "../api/client";
 import type {
   BlockAssignment,
   CampClass,
   CampMembership,
+  LeaderOverride,
   Station,
   TimeBlock,
 } from "../types";
@@ -45,11 +52,18 @@ interface Props {
   stations: Station[];
   memberships: CampMembership[];
   assignments: BlockAssignment[];
+  overrides?: LeaderOverride[];
+  initialPerspective?: "all" | "class" | "station";
+  initialTargetId?: string | null;
   canEdit: boolean;
   canAssignResponsible: boolean;
   actorLeaderId: number | null;
   onUpdateHours?: (dayStartTime: string, dayEndTime: string) => Promise<void>;
   onUpdateSpecialDays?: (specialDays: Record<string, string>) => Promise<void>;
+  onUpsertAssignment?: (assignment: BlockAssignment) => void;
+  onDeleteAssignment?: (blockId: number, classId: number) => void;
+  onUpsertOverride?: (override: LeaderOverride) => void;
+  onDeleteOverride?: (blockId: number, leaderId: number) => void;
   onCreateBlock: (data: {
     title: string;
     starts_at: string;
@@ -216,11 +230,18 @@ export function InteractiveScheduleGrid({
   stations,
   memberships,
   assignments,
+  overrides = [],
+  initialPerspective = "all",
+  initialTargetId = null,
   canEdit,
   canAssignResponsible,
   actorLeaderId,
   onUpdateHours,
   onUpdateSpecialDays,
+  onUpsertAssignment,
+  onDeleteAssignment,
+  onUpsertOverride,
+  onDeleteOverride,
   onCreateBlock,
   onUpdateBlock,
   onDeleteBlock,
@@ -260,6 +281,26 @@ export function InteractiveScheduleGrid({
   }, [dayKeys]);
 
   const [selectedPage, setSelectedPage] = useState<number | "all">(0);
+  const [perspective, setPerspective] = useState<"all" | "class" | "station">(initialPerspective);
+  const [perspectiveClassId, setPerspectiveClassId] = useState<string>(
+    initialPerspective === "class" && initialTargetId ? initialTargetId : "",
+  );
+  const [perspectiveStationId, setPerspectiveStationId] = useState<string>(
+    initialPerspective === "station" && initialTargetId ? initialTargetId : "",
+  );
+  const [overrideLeaderId, setOverrideLeaderId] = useState("");
+  const [overrideStationId, setOverrideStationId] = useState("");
+  const [overrideNote, setOverrideNote] = useState("");
+  const [inspectorBusy, setInspectorBusy] = useState(false);
+
+  const activeClassId =
+    perspectiveClassId && classes.some((c) => String(c.id) === perspectiveClassId)
+      ? Number(perspectiveClassId)
+      : classes[0]?.id ?? null;
+  const activeStationId =
+    perspectiveStationId && stations.some((s) => String(s.id) === perspectiveStationId)
+      ? Number(perspectiveStationId)
+      : stations[0]?.id ?? null;
   const visibleDayKeys = useMemo(() => {
     if (selectedPage === "all" || weekPages.length <= 1) return dayKeys;
     return weekPages[Math.min(selectedPage, weekPages.length - 1)] ?? dayKeys;
@@ -613,6 +654,71 @@ export function InteractiveScheduleGrid({
   const selectedAssignments = selectedBlock
     ? assignments.filter((a) => a.time_block_id === selectedBlock.id)
     : [];
+  const selectedOverrides = selectedBlock
+    ? overrides.filter((o) => o.time_block_id === selectedBlock.id)
+    : [];
+
+  async function handleInspectorAssignmentChange(
+    blockId: number,
+    classId: number,
+    rawStationId: string,
+  ) {
+    setGridError(null);
+    setInspectorBusy(true);
+    try {
+      if (rawStationId === "") {
+        await deleteBlockAssignment(campId, calendarId, blockId, classId);
+        onDeleteAssignment?.(blockId, classId);
+      } else {
+        const saved = await upsertBlockAssignment(
+          campId,
+          calendarId,
+          blockId,
+          classId,
+          Number(rawStationId),
+        );
+        onUpsertAssignment?.(saved);
+      }
+    } catch (err) {
+      setGridError(err instanceof Error ? err.message : "Failed to update station assignment");
+    } finally {
+      setInspectorBusy(false);
+    }
+  }
+
+  async function handleInspectorAddOverride(e: SubmitEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!selectedBlock || !overrideLeaderId) return;
+    setGridError(null);
+    setInspectorBusy(true);
+    try {
+      const saved = await upsertOverride(campId, calendarId, selectedBlock.id, Number(overrideLeaderId), {
+        station_id: overrideStationId ? Number(overrideStationId) : null,
+        note: overrideNote.trim() ? overrideNote.trim() : null,
+      });
+      onUpsertOverride?.(saved);
+      setOverrideLeaderId("");
+      setOverrideStationId("");
+      setOverrideNote("");
+    } catch (err) {
+      setGridError(err instanceof Error ? err.message : "Failed to save override");
+    } finally {
+      setInspectorBusy(false);
+    }
+  }
+
+  async function handleInspectorDeleteOverride(blockId: number, leaderId: number) {
+    setGridError(null);
+    setInspectorBusy(true);
+    try {
+      await deleteOverride(campId, calendarId, blockId, leaderId);
+      onDeleteOverride?.(blockId, leaderId);
+    } catch (err) {
+      setGridError(err instanceof Error ? err.message : "Failed to remove override");
+    } finally {
+      setInspectorBusy(false);
+    }
+  }
 
   function startEditingSelected(block: TimeBlock) {
     const sMin = isoToMinutes(block.starts_at);
@@ -755,36 +861,95 @@ export function InteractiveScheduleGrid({
 
       {gridError && <p style={{ color: "var(--danger)", marginBottom: "12px" }}>{gridError}</p>}
 
-      {weekPages.length > 1 && (
-        <div
-          className="no-print"
-          style={{
-            display: "flex",
-            gap: "6px",
-            alignItems: "center",
-            flexWrap: "wrap",
-            marginBottom: "10px",
-          }}
-        >
-          {weekPages.map((wk, idx) => (
-            <button
-              key={wk[0]}
-              type="button"
-              className={`btn-compact${selectedPage === idx ? " btn-primary" : ""}`}
-              onClick={() => setSelectedPage(idx)}
-            >
-              Week {idx + 1} · {formatDayHeader(wk[0])} – {formatDayHeader(wk[wk.length - 1])}
-            </button>
-          ))}
+      <div
+        className="no-print"
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: "10px",
+          flexWrap: "wrap",
+          marginBottom: "10px",
+        }}
+      >
+        <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
           <button
             type="button"
-            className={`btn-compact${selectedPage === "all" ? " btn-primary" : ""}`}
-            onClick={() => setSelectedPage("all")}
+            className={`btn-compact${perspective === "all" ? " btn-primary" : ""}`}
+            onClick={() => setPerspective("all")}
           >
-            All {dayKeys.length} days
+            All
           </button>
+          {classes.length > 0 && (
+            <button
+              type="button"
+              className={`btn-compact${perspective === "class" ? " btn-primary" : ""}`}
+              onClick={() => setPerspective("class")}
+            >
+              By Class
+            </button>
+          )}
+          {stations.length > 0 && (
+            <button
+              type="button"
+              className={`btn-compact${perspective === "station" ? " btn-primary" : ""}`}
+              onClick={() => setPerspective("station")}
+            >
+              By Station
+            </button>
+          )}
+          {perspective === "class" && classes.length > 0 && (
+            <select
+              aria-label="Filter calendar by class"
+              value={activeClassId ?? ""}
+              onChange={(e) => setPerspectiveClassId(e.target.value)}
+              style={{ minHeight: "2.1rem" }}
+            >
+              {classes.map((cls) => (
+                <option key={cls.id} value={cls.id}>
+                  {cls.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {perspective === "station" && stations.length > 0 && (
+            <select
+              aria-label="Filter calendar by station"
+              value={activeStationId ?? ""}
+              onChange={(e) => setPerspectiveStationId(e.target.value)}
+              style={{ minHeight: "2.1rem" }}
+            >
+              {stations.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name}
+                </option>
+              ))}
+            </select>
+          )}
         </div>
-      )}
+
+        {weekPages.length > 1 && (
+          <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+            {weekPages.map((wk, idx) => (
+              <button
+                key={wk[0]}
+                type="button"
+                className={`btn-compact${selectedPage === idx ? " btn-primary" : ""}`}
+                onClick={() => setSelectedPage(idx)}
+              >
+                Week {idx + 1} · {formatDayHeader(wk[0])} – {formatDayHeader(wk[wk.length - 1])}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`btn-compact${selectedPage === "all" ? " btn-primary" : ""}`}
+              onClick={() => setSelectedPage("all")}
+            >
+              All {dayKeys.length} days
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="sched-scroll" ref={scrollContainerRef}>
         <div
@@ -993,12 +1158,50 @@ export function InteractiveScheduleGrid({
                         new Date(block.starts_at).getTime() <= nowMs &&
                         nowMs < new Date(block.ends_at).getTime();
                       const count = assignmentCounts.get(block.id) ?? 0;
+                      let displayTitle = block.title;
+                      let displayMeta = `${formatMinutesLabel(startMin)} – ${formatMinutesLabel(endMin)}${
+                        !isCompact && count > 0 ? ` · ${count} assigned` : ""
+                      }${!isCompact && block.description ? " · Notes" : ""}`;
+                      let slotToneClass = "";
+
+                      if (perspective === "class" && activeClassId !== null) {
+                        const match = assignments.find(
+                          (a) => a.time_block_id === block.id && a.class_id === activeClassId,
+                        );
+                        if (match) {
+                          const stName = stationById.get(match.station_id) ?? `Station #${match.station_id}`;
+                          displayTitle = stName;
+                          displayMeta = `${formatMinutesLabel(startMin)} – ${formatMinutesLabel(endMin)} · ${block.title}`;
+                        } else {
+                          displayTitle = `Unassigned · ${block.title}`;
+                          displayMeta = `${formatMinutesLabel(startMin)} – ${formatMinutesLabel(endMin)}`;
+                          slotToneClass = " muted-slot";
+                        }
+                      } else if (perspective === "station" && activeStationId !== null) {
+                        const arriving = assignments
+                          .filter(
+                            (a) => a.time_block_id === block.id && a.station_id === activeStationId,
+                          )
+                          .map((a) => classById.get(a.class_id) ?? `Class #${a.class_id}`);
+                        if (arriving.length === 0) {
+                          displayTitle = "Free";
+                          displayMeta = `${formatMinutesLabel(startMin)} – ${formatMinutesLabel(endMin)} · ${block.title}`;
+                          slotToneClass = " muted-slot";
+                        } else if (arriving.length === 1) {
+                          displayTitle = arriving[0];
+                          displayMeta = `${formatMinutesLabel(startMin)} – ${formatMinutesLabel(endMin)} · ${block.title}`;
+                        } else {
+                          displayTitle = `Overlap: ${arriving.join(", ")}`;
+                          displayMeta = `${formatMinutesLabel(startMin)} – ${formatMinutesLabel(endMin)} · ${block.title}`;
+                          slotToneClass = " overlap-slot";
+                        }
+                      }
 
                       return (
                         <button
                           key={block.id}
                           type="button"
-                          className={`sched-block${isSelected ? " selected" : ""}${
+                          className={`sched-block${slotToneClass}${isSelected ? " selected" : ""}${
                             isLive ? " live" : ""
                           }${isMovingThis || isResizingThis ? " active-drag" : ""}${
                             isCompact ? " compact" : ""
@@ -1007,18 +1210,14 @@ export function InteractiveScheduleGrid({
                             top: `${topPx}px`,
                             height: `${heightPx}px`,
                           }}
-                          title={`${block.title} (${formatMinutesLabel(startMin)} – ${formatMinutesLabel(endMin)})`}
+                          title={`${displayTitle} — ${block.title} (${formatMinutesLabel(startMin)} – ${formatMinutesLabel(endMin)})`}
                           onPointerDown={(e) => handleBlockPointerDown(block, e)}
                         >
                           <span className="sched-block-title">
                             {isLive ? "Currently · " : ""}
-                            {block.title}
+                            {displayTitle}
                           </span>
-                          <span className="sched-block-meta">
-                            {formatMinutesLabel(startMin)} – {formatMinutesLabel(endMin)}
-                            {!isCompact && count > 0 ? ` · ${count} assigned` : ""}
-                            {!isCompact && block.description ? " · Notes" : ""}
-                          </span>
+                          <span className="sched-block-meta">{displayMeta}</span>
                           {canEdit && (
                             <div
                               className="sched-resize-handle"
@@ -1266,17 +1465,168 @@ export function InteractiveScheduleGrid({
                 </div>
               )}
 
-              {selectedAssignments.length > 0 && (
-                <div style={{ marginTop: "12px" }}>
-                  <strong>Rotations</strong>
-                  <ul>
-                    {selectedAssignments.map((a) => (
-                      <li key={`${a.time_block_id}:${a.class_id}`}>
-                        {classById.get(a.class_id) ?? `Class #${a.class_id}`} →{" "}
-                        {stationById.get(a.station_id) ?? `Station #${a.station_id}`}
-                      </li>
-                    ))}
-                  </ul>
+              {classes.length > 0 && stations.length > 0 && (
+                <div style={{ marginTop: "14px", borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
+                  <div className="muted" style={{ fontSize: "0.8rem", fontWeight: 700, marginBottom: "8px" }}>
+                    Station Rotations
+                  </div>
+                  {(() => {
+                    const stationUseCounts = new Map<number, number>();
+                    for (const a of selectedAssignments) {
+                      stationUseCounts.set(a.station_id, (stationUseCounts.get(a.station_id) ?? 0) + 1);
+                    }
+                    const assignmentByClass = new Map(
+                      selectedAssignments.map((a) => [a.class_id, a.station_id]),
+                    );
+                    return (
+                      <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                        {classes.map((cls) => {
+                          const assignedStId = assignmentByClass.get(cls.id);
+                          const isOverlap =
+                            assignedStId !== undefined &&
+                            (stationUseCounts.get(assignedStId) ?? 0) > 1;
+                          return (
+                            <div
+                              key={cls.id}
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "space-between",
+                                gap: "8px",
+                                flexWrap: "wrap",
+                                padding: isOverlap ? "4px 6px" : undefined,
+                                borderRadius: "var(--radius-sm)",
+                                background: isOverlap ? "var(--warning-subtle)" : undefined,
+                              }}
+                            >
+                              <span style={{ fontSize: "0.875rem", fontWeight: 600 }}>
+                                {cls.name}
+                                {isOverlap && (
+                                  <span style={{ color: "var(--warning)", marginLeft: "6px", fontSize: "0.78rem" }}>
+                                    (Overlap)
+                                  </span>
+                                )}
+                              </span>
+                              {canEdit && onUpsertAssignment ? (
+                                <select
+                                  aria-label={`Station for ${cls.name}`}
+                                  value={assignedStId ?? ""}
+                                  disabled={inspectorBusy}
+                                  style={{ minHeight: "2rem", maxWidth: "14rem" }}
+                                  onChange={(e) =>
+                                    handleInspectorAssignmentChange(
+                                      selectedBlock.id,
+                                      cls.id,
+                                      e.target.value,
+                                    )
+                                  }
+                                >
+                                  <option value="">Unassigned</option>
+                                  {stations.map((st) => (
+                                    <option key={st.id} value={st.id}>
+                                      {st.name}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <span className="muted" style={{ fontSize: "0.85rem" }}>
+                                  {assignedStId !== undefined
+                                    ? stationById.get(assignedStId) ?? `Station #${assignedStId}`
+                                    : "Unassigned"}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {memberships.length > 0 && (
+                <div style={{ marginTop: "14px", borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
+                  <div className="muted" style={{ fontSize: "0.8rem", fontWeight: 700, marginBottom: "8px" }}>
+                    Leader Overrides
+                  </div>
+                  {selectedOverrides.length > 0 ? (
+                    <ul style={{ marginBottom: "8px" }}>
+                      {selectedOverrides.map((ov) => (
+                        <li key={ov.leader_id} className="list-row">
+                          <span className="list-row-main" style={{ fontSize: "0.875rem" }}>
+                            <strong>{ov.leader_name}</strong> →{" "}
+                            {ov.station_name ?? "Floating / Break"}
+                            {ov.note ? ` (${ov.note})` : ""}
+                          </span>
+                          {canAssignResponsible && onDeleteOverride && (
+                            <button
+                              type="button"
+                              className="btn-compact btn-ghost"
+                              disabled={inspectorBusy}
+                              onClick={() =>
+                                handleInspectorDeleteOverride(selectedBlock.id, ov.leader_id)
+                              }
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="muted" style={{ fontSize: "0.85rem", margin: "0 0 8px" }}>
+                      No overrides for this block.
+                    </p>
+                  )}
+                  {canAssignResponsible && onUpsertOverride && (
+                    <form
+                      onSubmit={handleInspectorAddOverride}
+                      style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}
+                    >
+                      <select
+                        aria-label="Override leader"
+                        value={overrideLeaderId}
+                        onChange={(e) => setOverrideLeaderId(e.target.value)}
+                        style={{ minHeight: "2rem" }}
+                        required
+                      >
+                        <option value="">Select leader...</option>
+                        {memberships.map((m) => (
+                          <option key={m.leader_id} value={m.leader_id}>
+                            {m.leader_name}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        aria-label="Override station"
+                        value={overrideStationId}
+                        onChange={(e) => setOverrideStationId(e.target.value)}
+                        style={{ minHeight: "2rem" }}
+                      >
+                        <option value="">Floating / Break</option>
+                        {stations.map((st) => (
+                          <option key={st.id} value={st.id}>
+                            {st.name}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        aria-label="Override note"
+                        placeholder="Note (optional)"
+                        maxLength={500}
+                        value={overrideNote}
+                        onChange={(e) => setOverrideNote(e.target.value)}
+                        style={{ minHeight: "2rem", flex: "1 1 8rem" }}
+                      />
+                      <button
+                        type="submit"
+                        className="btn-compact"
+                        disabled={inspectorBusy || !overrideLeaderId}
+                      >
+                        Add Override
+                      </button>
+                    </form>
+                  )}
                 </div>
               )}
 

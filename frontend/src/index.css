@@ -1664,6 +1664,28 @@ code {
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+.sched-block.muted-slot {
+  background: var(--bg);
+  border-style: dashed;
+  border-color: var(--border-strong);
+  color: var(--text-muted);
+}
+
+.sched-block.muted-slot:hover:not(:disabled) {
+  background: var(--bg);
+  border-color: var(--accent);
+}
+
+.sched-block.overlap-slot {
+  background: var(--warning-subtle);
+  border-color: var(--warning);
+}
+
+.sched-block.overlap-slot:hover:not(:disabled) {
+  background: var(--warning-subtle);
+  border-color: var(--warning);
+}
+
 @media (max-width: 640px) {
   .currently-banner {
     position: sticky;

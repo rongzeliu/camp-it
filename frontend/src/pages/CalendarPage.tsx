@@ -18,9 +18,6 @@ import {
 import { CampNav } from "../components/CampNav";
 import { InteractiveScheduleGrid } from "../components/InteractiveScheduleGrid";
 import { SubpageSkeleton } from "../components/PageSkeleton";
-import { LeaderOverridesPanel } from "../components/LeaderOverridesPanel";
-import { RoleScheduleView } from "../components/RoleScheduleView";
-import { RotationMatrix } from "../components/RotationMatrix";
 import { TodayScheduleView } from "../components/TodayScheduleView";
 import { getCampSession } from "../session";
 import { showToast } from "../toast";
@@ -35,19 +32,16 @@ import type {
   TimeBlock,
 } from "../types";
 
-type ScheduleView = "today" | "grid" | "matrix" | "class" | "station" | "overrides";
+type ScheduleView = "today" | "grid";
 
 function parseInitialView(raw: string | null): ScheduleView {
-  if (
-    raw === "today" ||
-    raw === "matrix" ||
-    raw === "class" ||
-    raw === "station" ||
-    raw === "overrides"
-  ) {
-    return raw;
-  }
+  if (raw === "today") return "today";
   return "grid";
+}
+
+function parseInitialPerspective(raw: string | null): "all" | "class" | "station" {
+  if (raw === "class" || raw === "station") return raw;
+  return "all";
 }
 
 export function CalendarPage() {
@@ -69,6 +63,7 @@ export function CalendarPage() {
   const [assignments, setAssignments] = useState<BlockAssignment[]>([]);
   const [overrides, setOverrides] = useState<LeaderOverride[]>([]);
   const [view, setView] = useState<ScheduleView>(() => parseInitialView(searchParams.get("view")));
+  const initialPerspective = parseInitialPerspective(searchParams.get("view"));
   const initialTargetId = searchParams.get("targetId");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -427,11 +422,7 @@ export function CalendarPage() {
         {(
           [
             ["today", "Today"],
-            ["grid", "Time Blocks"],
-            ["matrix", "Rotation Matrix"],
-            ["class", "By Class"],
-            ["station", "By Station"],
-            ["overrides", `Overrides${overrides.length > 0 ? ` (${overrides.length})` : ""}`],
+            ["grid", "Calendar"],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -482,11 +473,18 @@ export function CalendarPage() {
           stations={stations}
           memberships={memberships}
           assignments={assignments}
+          overrides={overrides}
+          initialPerspective={initialPerspective}
+          initialTargetId={initialTargetId}
           canEdit={canEditStructure}
           canAssignResponsible={canAssignResponsible}
           actorLeaderId={session?.leader_id ?? null}
           onUpdateHours={handleUpdateCalendarHours}
           onUpdateSpecialDays={handleUpdateSpecialDays}
+          onUpsertAssignment={handleUpsertAssignment}
+          onDeleteAssignment={handleDeleteAssignment}
+          onUpsertOverride={handleUpsertOverride}
+          onDeleteOverride={handleDeleteOverride}
           onCreateBlock={handleGridCreateBlock}
           onUpdateBlock={handleGridUpdateBlock}
           onDeleteBlock={handleGridDeleteBlock}
@@ -494,46 +492,6 @@ export function CalendarPage() {
             handleResponsibleChange(blockId, leaderId ? String(leaderId) : "")
           }
           onCopyDay={handleCopyDay}
-        />
-      )}
-
-      {view === "matrix" && (
-        <RotationMatrix
-          campId={cId}
-          calendarId={calId}
-          blocks={sortedBlocks}
-          classes={classes}
-          stations={stations}
-          assignments={assignments}
-          specialDays={calendar.special_days ?? {}}
-          onUpsert={handleUpsertAssignment}
-          onDelete={handleDeleteAssignment}
-        />
-      )}
-
-      {(view === "class" || view === "station") && (
-        <RoleScheduleView
-          mode={view}
-          initialTargetId={initialTargetId}
-          nowMs={nowMs}
-          blocks={sortedBlocks}
-          classes={classes}
-          stations={stations}
-          assignments={assignments}
-        />
-      )}
-
-      {view === "overrides" && (
-        <LeaderOverridesPanel
-          campId={cId}
-          calendarId={calId}
-          blocks={sortedBlocks}
-          memberships={memberships}
-          stations={stations}
-          overrides={overrides}
-          canEdit={canEditStructure}
-          onUpsert={handleUpsertOverride}
-          onDelete={handleDeleteOverride}
         />
       )}
     </main>
